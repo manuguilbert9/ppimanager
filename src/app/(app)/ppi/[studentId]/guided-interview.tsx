@@ -9,6 +9,9 @@ import { hasQuestionWork, interviewDraftQuestions, interviewPathSteps, isIntervi
 import { isNarrativeLabel, MAX_NARRATIVE_LENGTH } from '@/lib/interview-narrative';
 import { initialCompleteInterviewChoice } from '@/lib/interview-complete';
 import { CompleteInterviewSetup } from './complete-interview-setup';
+import type { DocumentFinding } from '@/lib/interview-documents';
+import { InterviewDocumentPreparation } from './interview-document-preparation';
+import { InterviewDocumentFindings } from './interview-document-findings';
 import { InterviewPlanReview } from './interview-plan-review';
 import { InterviewPriorityComparison } from './interview-priority-comparison';
 import { priorityActivityLabel, priorityDomainEvidence } from '@/lib/interview-priority-comparison';
@@ -70,6 +73,8 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   const [draftBusy, setDraftBusy] = useState(false);
   const [draftStatus, setDraftStatus] = useState('');
   const [choosingPath, setChoosingPath] = useState(false);
+  const [preparingDocuments, setPreparingDocuments] = useState(false);
+  const [documentFindings, setDocumentFindings] = useState<DocumentFinding[]>([]);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const initialChoiceOpened = useRef(false);
   const draftLoading = draftRead.status === 'loading';
@@ -243,7 +248,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   ] : []).filter(Boolean).join('\n').slice(0, 8500);
   const screen = !path ? draftLoading ? 'loading' : showSavedDraft ? 'draft' : 'choice'
     : narrating ? 'narrative' : current ? 'question' : 'summary';
-  useEffect(() => sectionHeading.current?.focus(), [screen]);
+  useEffect(() => { if (!preparingDocuments) sectionHeading.current?.focus(); }, [screen, preparingDocuments]);
   const preservesOtherDraft = !!savedDraft && !resumingDraft;
 
   const activateRow = useCallback((choice: RowChoice) => {
@@ -397,6 +402,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
     initialChoiceOpened.current = true;
     setResumingDraft(true);
     setOpenedDraft(savedDraft);
+    setDocumentFindings(savedDraft.documentFindings ?? []);
     setMode(choice.mode);
     const fields = new Map(resumePath.steps.map(step => [step.cell.key, step]));
     const desiredKey = requestedKey ?? (state.stage === 'questions' ? state.question?.key : undefined);
@@ -445,7 +451,10 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       .map(([key, draft]) => ({ key, draft }));
     if (reportedQuestions.length) state = { ...state, reportedQuestions };
     if (state.stage === 'narrative' && narrative) state = { ...state, previousNarrative: narrative };
-    const next: InterviewDraft = { version: 1, revision: crypto.randomUUID(), choice: path.choice, deferred, state };
+    const next: InterviewDraft = {
+      version: 1, revision: crypto.randomUUID(), choice: path.choice, deferred, state,
+      ...(documentFindings.length ? { documentFindings } : {}),
+    };
     await saveInterviewDraft(student.id, next, savedDraft?.revision ?? null);
     navigate();
   }
@@ -453,7 +462,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   async function openReview(question?: QuestionDraft) {
     if (!onReviewBeforeExport) return;
     const hasDraftWork = priorityActivity || (path?.choice.mode === 'priority' && path.choice.priorityCriterion) ||
-      narrative.trim() || reportedSteps.length || Object.keys(waitingAnswers).length || (question && hasQuestionWork(question));
+      narrative.trim() || documentFindings.length || reportedSteps.length || Object.keys(waitingAnswers).length || (question && hasQuestionWork(question));
     if (!missingSteps.length || !hasDraftWork) {
       onReviewBeforeExport();
       return;
@@ -525,7 +534,12 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
     </header>
     {draftStatus && <p role="status" className="text-sm text-destructive">{draftStatus}</p>}
     {!path && draftReadError && <p role="status" className="text-sm text-destructive">Le brouillon n’a pas pu être chargé.</p>}
-    {!path && draftLoading ? <p role="status">Recherche du brouillon…</p> : !path && showSavedDraft ? (
+    {path && (narrating || !current) && <InterviewDocumentFindings findings={documentFindings} />}
+    {!path && preparingDocuments ? <InterviewDocumentPreparation student={student} retained={documentFindings}
+      onCancel={() => setPreparingDocuments(false)} onConfirm={findings => {
+        setDocumentFindings(findings);
+        setPreparingDocuments(false);
+      }} /> : !path && draftLoading ? <p role="status">Recherche du brouillon…</p> : !path && showSavedDraft ? (
       <div className="space-y-4 rounded-lg border bg-card p-5">
         <h2 ref={sectionHeading} tabIndex={-1} className="text-xl font-medium">{draftComplete ? 'Brouillon d’un parcours renseigné' : 'Un entretien est en cours'}</h2>
         <p>{draftComplete ? 'Les réponses validées sont disponibles dans le PPI. Le brouillon reste accessible ici.'
@@ -632,6 +646,12 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
         : mode === 'review' && !line.planned
           ? <p>Renseignez une ligne du plan avant d’en faire le bilan.</p>
           : <p>{remaining.length} rubrique{remaining.length > 1 ? 's' : ''} à renseigner sur {steps.length}.</p>}
+        <div className="space-y-2 border-t pt-4">
+          <h3 className="font-medium">Documents de préparation</h3>
+          <Button type="button" variant="outline" onClick={() => setPreparingDocuments(true)}>
+            {documentFindings.length ? 'Relire les informations (' + documentFindings.length + ')' : 'Importer des documents'}
+          </Button>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={(mode === 'review' && !line.planned) || (mode === 'priority' && !domain)}
             onClick={() => start()}>{remaining.length || (mode === 'priority' && !domain) ? 'Commencer l’entretien' : 'Voir le récapitulatif'}</Button>
@@ -700,6 +720,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
         topic={activeSection?.domain ?? activeSection?.title ?? path.topic} student={student}
         annualField={annualField} annualSources={annualSources}
         collectedPerspectives={collectedPerspectives}
+        documentFindings={documentFindings}
         priorityActivity={activityForQuestion}
         priorityCriterion={!planRevision && !plannedObservation && (current.planField || current.priorityReview) ? priorityCriterion : undefined}
         criterionChoices={criterionChoices.length >= (planDomain === 'Lecture' ? 2 : 1) ? criterionChoices : undefined}

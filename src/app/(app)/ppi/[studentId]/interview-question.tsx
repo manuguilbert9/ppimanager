@@ -36,6 +36,8 @@ import { ObservationRequestEditor } from './observation-request-editor';
 import { PupilExpressionEditor } from './pupil-expression-editor';
 import { InterviewRevisionPlan, type RevisionPlanSource } from './interview-revision-plan';
 import { normalizeSchoolDate } from '@/lib/school-date';
+import { formatDocumentFinding, type DocumentFinding } from '@/lib/interview-documents';
+import { InterviewDocumentFindings } from './interview-document-findings';
 import { InvalidUlisDate, isUlisDateKey, readUlisCell, ulisDateHint } from '@/lib/ulis-template';
 
 const dictationFieldIds: Record<string, string> = {
@@ -55,6 +57,7 @@ interface Props {
   step: InterviewStep;
   topic: string;
   context: string;
+  documentFindings: DocumentFinding[];
   priorityActivity?: string;
   priorityCriterion?: PriorityCriterion;
   criterionChoices?: (DiagnosticObservation & { criterion: PriorityCriterion })[];
@@ -94,7 +97,7 @@ interface Props {
   onPause: (draft: QuestionDraft) => Promise<void>;
 }
 
-export function InterviewQuestion({ student, step, topic, context, priorityActivity, priorityCriterion, criterionChoices, onChoosePriorityCriterion,
+export function InterviewQuestion({ student, step, topic, context, documentFindings, priorityActivity, priorityCriterion, criterionChoices, onChoosePriorityCriterion,
   narrative, diagnosticObservations, reviewPlan, annualField, annualSources, revisionPlan, transferSource,
   reusableObservations: domainObservationsToReuse,
   freshDiagnostic, revision, revisionChanged, onRefreshRevision, plannedObservation, plannedObservationChanged, onRefreshObservation,
@@ -780,6 +783,14 @@ export function InterviewQuestion({ student, step, topic, context, priorityActiv
         setDictationTarget('answer');
         document.getElementById(dictationFieldIds.answer)?.focus();
       }} />}
+    <InterviewDocumentFindings findings={documentFindings}
+      onUse={!locked && !reviewingProposal && !step.direct && !dateField && !step.cell.options && !criterionId && !step.priorityReview &&
+        !plannedObservation && !revision && !annualField && !step.perspective && !trialActive && !countingChoice ? finding => {
+        setAnswer(previous => [previous.trim(), formatDocumentFinding(finding)].filter(Boolean).join('\n\n'));
+        setError('');
+        setDictationTarget('answer');
+        document.getElementById(dictationFieldIds.answer)?.focus();
+      } : undefined} />
     <label htmlFor="interview-answer" className="block font-medium">{proposal === null
       ? comparisonEnabled || pupilEnabled ? 'Précision complémentaire' : classroomEnabled ? 'Vos autres observations et la suite prévue' : 'Votre réponse'
       : 'Texte à enregistrer'}</label>

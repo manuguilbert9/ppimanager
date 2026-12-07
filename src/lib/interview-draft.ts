@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { documentFindingsSchema } from './interview-documents';
 import { diagnosticNarrativePositions, diagnosticNarrativeProposalSchema, narrativeLabels } from './interview-narrative';
 import { isUlisCellKey, isUlisDiagnosticDomain, ulisDiagnosticRows } from './ulis-template';
 import { diagnosticDomains, priorityCriterionDomain, priorityCriterionIds, readingPriorityIds } from './ppi-diagnostic-criteria';
@@ -106,6 +107,7 @@ export const interviewDraftSchema = z.object({
   revision: z.string().uuid(),
   choice: path,
   deferred: z.array(cell).max(1500),
+  documentFindings: documentFindingsSchema.optional(),
   state: z.discriminatedUnion('stage', [
     z.object({ stage: z.literal('narrative'), draft: narrativeDraftSchema, previousNarrative: z.string().max(6500).optional(),
       reportedQuestions: reportedQuestions.optional() }),
