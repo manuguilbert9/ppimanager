@@ -181,6 +181,10 @@ const analysisRowsByDomain = new Map([
   ['Mémoire, attention, concentration', 'Fonctions cognitives'],
 ]);
 
+export function difficultyAnalysisDomain(domain: string) {
+  return analysisRowsByDomain.get(domain);
+}
+
 export function observationSteps(domain: typeof interviewDomains[number]): InterviewStep[] {
   return [
     { cell: domain.success, label: 'Point d’appui', question: 'Dans quelle activité cet élève réussit-il déjà quelque chose ?',

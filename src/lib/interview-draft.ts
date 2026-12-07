@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { diagnosticNarrativePositions, diagnosticNarrativeProposalSchema, narrativeLabels } from './interview-narrative';
-import { isUlisCellKey } from './ulis-template';
+import { isUlisCellKey, isUlisDiagnosticDomain, ulisDiagnosticRows } from './ulis-template';
 import { diagnosticDomains, priorityCriterionDomain, priorityCriterionIds, readingPriorityIds } from './ppi-diagnostic-criteria';
 import { observationEvidenceSchema, reusableObservationLimit } from './interview-observation-reuse';
 import { diagnosticTrialDraftsSchema } from './diagnostic-trials';
@@ -13,7 +13,23 @@ import { priorityActivitySchema } from './interview-priority-comparison';
 import { revisionPlanDraftSchema } from './interview-revision-plan';
 
 const cell = z.string().refine(isUlisCellKey);
+export const completeInterviewExtras = ['renseignements', 'suivis', 'horaires', 'parcours', 'grille'] as const;
+const observationDomain = z.string().refine(isUlisDiagnosticDomain);
+const completeInterviewChoice = z.object({
+  mode: z.literal('complete'),
+  domains: z.array(observationDomain).max(ulisDiagnosticRows.length),
+  priorities: z.array(z.object({
+    lineKey: cell.refine(key => /^revision[1-9]\d*_plan_[1-3]_1$/.test(key)),
+    domain: observationDomain,
+    priorityCriterion: z.enum(priorityCriterionIds).optional(),
+  }).refine(priority => !priority.priorityCriterion || priorityCriterionDomain(priority.priorityCriterion) === priority.domain)).max(3),
+  extras: z.array(z.enum(completeInterviewExtras)).max(completeInterviewExtras.length),
+  includeReview: z.boolean(),
+});
+export type CompleteInterviewChoice = z.infer<typeof completeInterviewChoice>;
+
 const path = z.discriminatedUnion('mode', [
+  completeInterviewChoice,
   z.object({ mode: z.literal('priority'), domain: z.string().max(200), lineKey: cell, priorityActivity: priorityActivitySchema.optional(),
     priorityCriterion: z.enum(priorityCriterionIds).optional(), readingPriority: z.enum(readingPriorityIds).optional() }),
   z.object({ mode: z.literal('review'), lineKey: cell }),
@@ -89,13 +105,13 @@ export const interviewDraftSchema = z.object({
   version: z.literal(1),
   revision: z.string().uuid(),
   choice: path,
-  deferred: z.array(cell).max(100),
+  deferred: z.array(cell).max(1500),
   state: z.discriminatedUnion('stage', [
     z.object({ stage: z.literal('narrative'), draft: narrativeDraftSchema, previousNarrative: z.string().max(6500).optional(),
       reportedQuestions: reportedQuestions.optional() }),
     z.object({ stage: z.literal('questions'), narrative: z.string().max(6500),
       question: savedQuestion.nullable(), reportedQuestions: reportedQuestions.optional() }),
   ]),
-}).strict();
+}).strict().refine(draft => draft.choice.mode === 'complete' || draft.deferred.length <= 100);
 
 export type InterviewDraft = z.infer<typeof interviewDraftSchema>;

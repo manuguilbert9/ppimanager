@@ -7,6 +7,8 @@ import type { InterviewDraft, InterviewPathChoice, NarrativeDraft, QuestionDraft
 import { hasQuestionWork, interviewDraftQuestions, interviewPathSteps, isInterviewDraftComplete, plannedObservationForStep, planRevisionForStep, reopensInterviewStep, resolveInterviewPath, resolveInterviewRow, targetsDiagnostic, type InterviewPath as Path,
   type InitialInterviewChoice, type InterviewResumeTarget, type RowChoice } from '@/lib/interview-draft-path';
 import { isNarrativeLabel, MAX_NARRATIVE_LENGTH } from '@/lib/interview-narrative';
+import { initialCompleteInterviewChoice } from '@/lib/interview-complete';
+import { CompleteInterviewSetup } from './complete-interview-setup';
 import { InterviewPlanReview } from './interview-plan-review';
 import { InterviewPriorityComparison } from './interview-priority-comparison';
 import { priorityActivityLabel, priorityDomainEvidence } from '@/lib/interview-priority-comparison';
@@ -47,7 +49,8 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   closeLabel?: string;
 }) {
   const lines = projectLines(student);
-  const [mode, setMode] = useState<InterviewPathChoice['mode']>('priority');
+  const [mode, setMode] = useState<InterviewPathChoice['mode']>('complete');
+  const [completeChoice, setCompleteChoice] = useState(() => initialCompleteInterviewChoice(student));
   const [diagnosticDomain, setDiagnosticDomain] = useState<DiagnosticDomain>('Lecture');
   const [chosenDomains, setChosenDomains] = useState<Record<string, { domain: string; priorityActivity?: string }>>({});
   const [comparing, setComparing] = useState(false);
@@ -85,10 +88,12 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   const domain = interviewDomains.find(d => d.title === domainTitle);
   const priorityCandidates = mode === 'priority' || mode === 'diagnostic' ? priorityDomainEvidence(student) : [];
   const diagnosticSection = diagnosticSections.find(section => section.domain === diagnosticDomain)!;
-  const steps = mode === 'priority' ? (domain ? prioritySteps(domain, line.cells) : [])
+  const completePath = mode === 'complete' && !path ? resolveInterviewPath(student, completeChoice) : undefined;
+  const steps = mode === 'complete' ? completePath?.steps ?? []
+    : mode === 'priority' ? (domain ? prioritySteps(domain, line.cells) : [])
     : mode === 'review' ? reviewSteps(line.cells) : mode === 'diagnostic' ? domainDiagnosticSteps(diagnosticDomain)
       : mode === 'annual' ? annualReviewSteps() : rowSteps(pageNumber, table, rowIndex);
-  const topic = mode === 'priority' ? domainTitle : mode === 'review' ? 'Bilan · ' + line.title
+  const topic = mode === 'complete' ? 'PPI complet' : mode === 'priority' ? domainTitle : mode === 'review' ? 'Bilan · ' + line.title
     : mode === 'diagnostic' ? diagnosticSection.title : mode === 'annual' ? 'Bilan annuel' : table.title + ' · ' + table.rows[rowIndex].label;
   const remaining = steps.filter(s => !isStepFilled(student, s));
   const narrativeLabels = remaining.map(s => s.label).filter(isNarrativeLabel);
@@ -102,9 +107,14 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   const missingSteps = activeSteps.filter(step => !isStepFilled(student, step)
     || (!!path && !path.targetAnswered && reopensInterviewStep(student, path.choice, step)));
   const reportedSteps = missingSteps.filter(s => deferred.includes(s.cell.key));
-  const observationsPending = reportedSteps.some(step => !step.optional || !!step.criterion);
+  const observationsPending = reportedSteps.some(step => path?.choice.mode === 'complete' || !step.optional || !!step.criterion);
   const unreportedSteps = missingSteps.filter(step => !deferred.includes(step.cell.key));
   const current = unreportedSteps.find(step => step.cell.key === path?.focusKey) ?? unreportedSteps[0];
+  const sections = path?.sections;
+  const activeSectionIndex = current && sections ? sections.findIndex(section => section.steps.includes(current)) : -1;
+  const activeSection = sections?.[activeSectionIndex];
+  const sectionPending = activeSection ? unreportedSteps.filter(step => activeSection.steps.includes(step)) : [];
+  const missingKeys = path?.sections && new Set(missingSteps.map(step => step.cell.key));
   const annualField = current && isAnnualReviewField(current.cell.key) ? current.cell.key : undefined;
   const annualSources = annualField ? annualReviewSources(student, lines, annualField) : undefined;
   const savedDiagnosticSteps = path?.choice.mode === 'diagnostic' ? activeSteps.filter(step => isStepFilled(student, step)) : [];
@@ -118,7 +128,11 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   const availablePriorityIndex = completedDiagnostic ? lines.findIndex(candidate => candidate.revision === latestRevision &&
     !candidate.occupied && !candidate.domain) : -1;
   const rowKey = path?.choice.mode === 'row' ? path.choice.rowKey : undefined;
-  const relatedLine = rowKey ? lines.find(candidate => candidate.cells[0].key === (priorityLineForPerspective(rowKey) ?? rowKey))
+  const sectionPriority = path?.choice.mode === 'complete'
+    ? path.choice.priorities.find(priority => priority.lineKey === activeSection?.lineKey) : undefined;
+  const relatedLine = path?.choice.mode === 'complete'
+    ? lines.find(candidate => candidate.cells[0].key === sectionPriority?.lineKey)
+    : rowKey ? lines.find(candidate => candidate.cells[0].key === (priorityLineForPerspective(rowKey) ?? rowKey))
     : path?.choice.mode === 'diagnostic' || path?.choice.mode === 'annual' ? undefined : line;
   const reviewedLine = activeSteps.some(step => step.priorityReview) ? relatedLine : undefined;
   const selectedReview = reviewedLine ? readUlisCell(student, reviewedLine.cells[5]) : '';
@@ -145,16 +159,16 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
   const revisionChanged = !!planRevision?.expected.some(({ key, value }) => readUlisCell(student, { key }) !== value);
   const diagnosticDomainForPath = path?.choice.mode === 'diagnostic' ? path.choice.domain
     : path?.choice.mode === 'row' && criterion
-      ? diagnosticSections.find(section => section.ids.includes(criterion))?.domain : undefined;
+      ? diagnosticSections.find(section => section.ids.includes(criterion))?.domain : activeSection?.domain;
   const linkedDomain = path?.choice.mode !== 'priority' &&
     interviewDomains.find(candidate => candidate.title === (diagnosticDomainForPath ?? relatedLine?.domain) || candidate.success.key === rowKey);
-  const planDomain = path?.choice.mode === 'priority' ? path.choice.domain : relatedLine?.domain;
+  const planDomain = path?.choice.mode === 'priority' ? path.choice.domain : sectionPriority?.domain ?? relatedLine?.domain;
   const savedCriterion = relatedLine?.domain === planDomain ? relatedLine?.priorityCriterion : undefined;
-  const priorityCriterion = savedCriterion ?? (path?.choice.mode === 'priority' ? path.choice.priorityCriterion : undefined);
+  const priorityCriterion = savedCriterion ?? (path?.choice.mode === 'priority' ? path.choice.priorityCriterion : sectionPriority?.priorityCriterion);
   const domainObservations = (current?.planField || (current?.priorityReview && priorityCriterion)) && planDomain
     ? diagnosticObservationsForPlan(student, planDomain) : [];
   const diagnosticObservations = priorityCriterion ? domainObservations.filter(item => item.criterion === priorityCriterion) : domainObservations;
-  const criterionChoices = current?.planField === 'need' && path?.choice.mode === 'priority' && !savedCriterion
+  const criterionChoices = current?.planField === 'need' && (path?.choice.mode === 'priority' || sectionPriority) && !savedCriterion
     ? domainObservations.flatMap(item => isPriorityCriterion(item.criterion) && !diagnosticPositionPending(item.position)
       ? [{ ...item, criterion: item.criterion }] : [])
     : [];
@@ -189,7 +203,8 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
     ...(linkedDomain ? [...observationSteps(linkedDomain), ...domainDiagnosticSteps(linkedDomain.title)] : []),
     ...perspectiveSteps,
   ];
-  const contextSteps = path && [...additionalSteps.filter(step => !path.steps.some(s => s.cell.key === step.cell.key)), ...path.steps];
+  const scopedSteps = activeSection?.steps ?? path?.steps;
+  const contextSteps = scopedSteps && [...additionalSteps.filter(step => !scopedSteps.some(s => s.cell.key === step.cell.key)), ...scopedSteps];
   const reusableObservations = current && contextSteps ? observationsToReuse(student, current, contextSteps, priorityCriterion) : undefined;
   const previousContext = relatedLine && path ? previousRevisionContext(student, relatedLine, lines) : '';
   const reviewPlan = current?.priorityReview && relatedLine ? priorityReviewPlan(student, relatedLine.cells) : undefined;
@@ -335,12 +350,13 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       : mode === 'review' ? { mode, lineKey: line.cells[0].key }
       : mode === 'diagnostic' ? { mode, domain: diagnosticDomain }
       : mode === 'annual' ? { mode }
+      : mode === 'complete' ? completeChoice
       : { mode, pageNumber, rowKey: table.rows[rowIndex].cells[0].key };
     setDeferred([]);
     setWaitingAnswers({});
     setResumingDraft(false);
     setOpenedDraft(latestDraft);
-    setPath({ topic, steps, choice });
+    setPath(completePath ?? { topic, steps, choice });
     setNarrating(withNarrative);
   }
 
@@ -361,6 +377,8 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       }
     } else if (choice.mode === 'diagnostic') {
       setDiagnosticDomain(choice.domain);
+    } else if (choice.mode === 'complete') {
+      setCompleteChoice(choice);
     } else if (choice.mode !== 'annual') {
       const lines = projectLines(student);
       const selectedLine = lines.findIndex(l => l.cells[0].key === choice.lineKey);
@@ -468,6 +486,13 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
     const assignment = choice?.mode === 'priority' && isPriorityAnswer
       ? { lineKey: choice.lineKey, domain: choice.domain, expectedDomain: line.domain,
         ...((keys.has(choice.lineKey) || keys.has(line.cells[1].key)) && priorityCriterion ? { priorityCriterion } : {}) } : undefined;
+    if (sectionPriority && relatedLine && (current?.planField || current?.perspective || current?.priorityReview)) {
+      if (relatedLine.domain && relatedLine.domain !== sectionPriority.domain) {
+        return Promise.reject(new Error('Le domaine de cette priorité a changé dans le dossier. Enregistrez le brouillon pour conserver votre réponse.'));
+      }
+      return onSave(changes, onlyEmpty, { lineKey: sectionPriority.lineKey, domain: sectionPriority.domain,
+        expectedDomain: relatedLine.domain, ...(priorityCriterion ? { priorityCriterion } : {}) }, expected);
+    }
     if (expected && choice?.mode === 'row' && relatedLine?.domain && keys.has(relatedLine.cells[0].key)) {
       return onSave(changes, onlyEmpty, {
         lineKey: relatedLine.cells[0].key, domain: relatedLine.domain, expectedDomain: relatedLine.domain,
@@ -496,6 +521,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       <p className="text-sm text-muted-foreground">PPI de {student.firstName} {student.lastName}</p>
       <h1 id="guided-title" ref={screen === 'loading' ? sectionHeading : undefined} tabIndex={-1} className="text-2xl font-semibold">Entretien guidé</h1>
       {path && <p className="mt-1 text-muted-foreground">{path.topic}</p>}
+      {activeSection && sections && <p className="text-sm">{activeSection.title} · Section {activeSectionIndex + 1} sur {sections.length}</p>}
     </header>
     {draftStatus && <p role="status" className="text-sm text-destructive">{draftStatus}</p>}
     {!path && draftReadError && <p role="status" className="text-sm text-destructive">Le brouillon n’a pas pu être chargé.</p>}
@@ -504,9 +530,10 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
         <h2 ref={sectionHeading} tabIndex={-1} className="text-xl font-medium">{draftComplete ? 'Brouillon d’un parcours renseigné' : 'Un entretien est en cours'}</h2>
         <p>{draftComplete ? 'Les réponses validées sont disponibles dans le PPI. Le brouillon reste accessible ici.'
           : initialChoice ? 'Vous pouvez reprendre le brouillon ou ouvrir la rubrique choisie séparément.'
-          : 'Reprenez les saisies enregistrées ou supprimez le brouillon pour commencer un nouveau parcours.'}</p>
+          : 'Reprenez les saisies enregistrées ou choisissez un autre parcours.'}</p>
         <div className="flex flex-wrap gap-2">
-          {draftComplete && <Button type="button" disabled={draftBusy} onClick={() => setChoosingPath(true)}>Commencer un autre parcours</Button>}
+          <Button type="button" variant={draftComplete ? 'default' : 'outline'} disabled={draftBusy}
+            onClick={() => setChoosingPath(true)}>Choisir un autre parcours</Button>
           <Button type="button" variant={draftComplete ? 'outline' : 'default'} disabled={draftBusy} onClick={() => resume()}>
             {draftComplete ? 'Ouvrir le brouillon' : 'Reprendre l’entretien'}
           </Button>
@@ -529,6 +556,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
             if (next === 'review' && !line.planned) setLineIndex(recommendedLineIndex(lines, true));
             setMode(next);
           }}>
+            <option value="complete">Renseigner le PPI complet</option>
             <option value="priority">Construire une priorité pédagogique</option>
             <option value="diagnostic">Faire une évaluation diagnostique</option>
             <option value="review">Faire le bilan et préparer la suite</option>
@@ -536,7 +564,8 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
             <option value="row">Compléter une autre rubrique de la trame</option>
           </select>
         </div>
-        {mode === 'annual' ? null : mode === 'diagnostic' ? <div>
+        {mode === 'complete' ? <CompleteInterviewSetup student={student} choice={completeChoice} onChange={setCompleteChoice} />
+          : mode === 'annual' ? null : mode === 'diagnostic' ? <div>
           <label htmlFor="diagnostic-domain">Domaine à situer</label>
           <select id="diagnostic-domain" className={selectStyle} value={diagnosticDomain} onChange={event => {
             const section = diagnosticSections.find(item => item.domain === event.target.value);
@@ -658,20 +687,30 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       </details>}
       <details className="rounded border p-3" open={!current}>
         <summary className="cursor-pointer">Rubriques du parcours · {activeSteps.length - missingSteps.length} sur {activeSteps.length} renseignées</summary>
-        <dl className="mt-3 space-y-2">{activeSteps.map(s => <div key={s.cell.key}>
+        {path.sections && missingKeys && <ul className="mt-3 space-y-1 text-sm">
+          {path.sections.map(section => <li key={section.id}>{section.title} · {
+            section.steps.filter(step => !missingKeys.has(step.cell.key)).length} sur {section.steps.length} renseignées</li>)}
+        </ul>}
+        {(!path.sections || activeSection) && <dl className="mt-3 space-y-2">{(activeSection?.steps ?? activeSteps).map(s => <div key={s.cell.key}>
           <dt className="font-medium">{s.label}</dt>
           <dd className="whitespace-pre-line text-sm">{stepSummary(student, s) || (deferred.includes(s.cell.key) ? 'Reportée · à observer' : 'À renseigner')}</dd>
-        </div>)}</dl>
+        </div>)}</dl>}
       </details>
-      {current && questionStep ? <InterviewQuestion key={current.cell.key} step={questionStep} topic={path.topic} student={student}
+      {current && questionStep ? <InterviewQuestion key={current.cell.key} step={questionStep}
+        topic={activeSection?.domain ?? activeSection?.title ?? path.topic} student={student}
         annualField={annualField} annualSources={annualSources}
         collectedPerspectives={collectedPerspectives}
         priorityActivity={activityForQuestion}
         priorityCriterion={!planRevision && !plannedObservation && (current.planField || current.priorityReview) ? priorityCriterion : undefined}
         criterionChoices={criterionChoices.length >= (planDomain === 'Lecture' ? 2 : 1) ? criterionChoices : undefined}
-        onChoosePriorityCriterion={path.choice.mode === 'priority' && current.planField === 'need' ? choice => {
-          setPath(previous => previous?.choice.mode === 'priority' && (!choice || previous.choice.domain === priorityCriterionDomain(choice))
-            ? { ...previous, choice: { ...previous.choice, priorityCriterion: choice } } : previous);
+        onChoosePriorityCriterion={(path.choice.mode === 'priority' || sectionPriority) && current.planField === 'need' ? choice => {
+          if (choice && planDomain !== priorityCriterionDomain(choice)) return;
+          setPath(previous => {
+            if (previous?.choice.mode === 'priority') return { ...previous, choice: { ...previous.choice, priorityCriterion: choice } };
+            if (previous?.choice.mode !== 'complete') return previous;
+            return { ...previous, choice: { ...previous.choice, priorities: previous.choice.priorities.map(priority =>
+              priority.lineKey === sectionPriority?.lineKey ? { ...priority, priorityCriterion: choice } : priority) } };
+          });
         } : undefined}
         revisionPlan={revisionPlan && {
           ...revisionPlan,
@@ -722,6 +761,10 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
           rememberAnswer(current.cell.key, draft);
           setDeferred(d => [...d, current.cell.key]);
         }}
+        onDeferSection={sectionPending.length > 1 ? draft => {
+          rememberAnswer(current.cell.key, draft);
+          setDeferred(previous => [...new Set([...previous, ...sectionPending.map(step => step.cell.key)])]);
+        } : undefined}
         onReviewSummary={path.choice.mode === 'review' && selectedReview.trim() ? draft => {
           rememberAnswer(current.cell.key, draft);
           setDeferred(missingSteps.map(step => step.cell.key));

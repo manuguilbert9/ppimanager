@@ -85,6 +85,7 @@ interface Props {
   onSaveDiagnosticPreparation: SaveDiagnosticPreparation;
   onSave: (value: string, position?: string, sourceSnapshot?: Record<string, string>, trialAssessment?: string) => Promise<void>;
   onDefer: (draft: QuestionDraft) => void;
+  onDeferSection?: (draft: QuestionDraft) => void;
   onExit: (hasAnswer: boolean) => void;
   onReviewSummary?: (draft: QuestionDraft) => void;
   onReviewBeforeExport?: (draft: QuestionDraft) => Promise<void>;
@@ -98,7 +99,7 @@ export function InterviewQuestion({ student, step, topic, context, priorityActiv
   reusableObservations: domainObservationsToReuse,
   freshDiagnostic, revision, revisionChanged, onRefreshRevision, plannedObservation, plannedObservationChanged, onRefreshObservation,
   collectedPerspectives, pupilChoiceTrial, countingTransfer,
-  startObservationRequest, startClassroomReview, onSaveDiagnosticPreparation, onSave, onDefer, onExit, onReviewSummary, onReviewBeforeExport, onEditNarrative,
+  startObservationRequest, startClassroomReview, onSaveDiagnosticPreparation, onSave, onDefer, onDeferSection, onExit, onReviewSummary, onReviewBeforeExport, onEditNarrative,
   draft, onPause }: Props) {
   const local = process.env.NEXT_PUBLIC_PPI_EMULATORS === '1';
   const [annualSourceKeys, setAnnualSourceKeys] = useState(draft?.annualReviewSources);
@@ -912,6 +913,8 @@ export function InterviewQuestion({ student, step, topic, context, priorityActiv
         }}>Reprendre la réponse</Button>
       </>}
       <Button type="button" variant="ghost" disabled={locked} onClick={() => onDefer(draftSnapshot)}>{revision ? 'Reprendre la correction plus tard' : step.optional ? 'Passer cette étape' : 'À observer plus tard'}</Button>
+      {onDeferSection && <Button type="button" variant="ghost" disabled={locked}
+        onClick={() => onDeferSection(draftSnapshot)}>Reporter le reste de cette section</Button>}
       {onEditNarrative && proposal === null && <Button type="button" variant="outline" disabled={locked}
         onClick={() => onEditNarrative(draftSnapshot)}>{narrative ? 'Compléter le récit' : 'Ajouter un récit'}</Button>}
       {onReviewSummary && <Button type="button" variant="outline" disabled={locked} onClick={() => onReviewSummary(draftSnapshot)}>Voir le récapitulatif du bilan</Button>}

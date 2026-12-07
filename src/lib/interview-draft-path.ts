@@ -5,12 +5,14 @@ import { canRequestObservation } from './interview-observation-request';
 import { planRevisionLabel } from './interview-plan-revision';
 import { followUpKeys, followUpObservationLabel, followUpObservationQuestion } from './priority-follow-up';
 import { countingClassroomTasks, pendingClassroomReview } from './interview-transfer';
+import { completeInterviewSections, type CompleteInterviewSection } from './interview-complete';
 import type { InterviewDraft, InterviewPathChoice, QuestionDraft } from './interview-draft';
 import type { Student } from '@/types';
 
 export type RowChoice = Extract<InterviewPathChoice, { mode: 'row' }>;
 export type InitialInterviewChoice = RowChoice | Extract<InterviewPathChoice, { mode: 'annual' }>;
-export type InterviewPath = { topic: string; steps: InterviewStep[]; choice: InterviewPathChoice; targetAnswered?: boolean; focusKey?: string; requestKey?: string };
+export type InterviewPath = { topic: string; steps: InterviewStep[]; choice: InterviewPathChoice; sections?: CompleteInterviewSection[];
+  targetAnswered?: boolean; focusKey?: string; requestKey?: string };
 export type InterviewResumeTarget = { revision: string; key?: string; requestObservation?: boolean };
 
 export function targetsDiagnostic(choice: InterviewPathChoice, step: InterviewStep) {
@@ -52,6 +54,10 @@ export function resolveInterviewRow(student: Student, choice: RowChoice) {
 }
 
 export function resolveInterviewPath(student: Student, choice: InterviewPathChoice): InterviewPath | undefined {
+  if (choice.mode === 'complete') {
+    const sections = completeInterviewSections(student, choice);
+    return { choice, topic: 'PPI complet', sections, steps: sections.flatMap(section => section.steps) };
+  }
   if (choice.mode === 'row') return resolveInterviewRow(student, choice)?.path;
   if (choice.mode === 'annual') return { choice, topic: 'Bilan annuel', steps: annualReviewSteps() };
   if (choice.mode === 'diagnostic') {
@@ -111,8 +117,10 @@ export function draftStepsForReview(student: Student, draft: InterviewDraft) {
     const plannedObservation = plannedObservationForStep(path.choice, step);
     const countingPrompt = step.planField === 'transfer' && answer?.countingTransfer
       ? countingClassroomTasks[answer.countingTransfer.task].prompt : undefined;
-    return [{ key, label: revisionPlan ? 'Actions et évaluation de la priorité'
-      : plannedObservation ? followUpObservationLabel : step.label,
+    const section = path.sections?.find(section => section.steps.includes(step));
+    const label = revisionPlan ? 'Actions et évaluation de la priorité'
+      : plannedObservation ? followUpObservationLabel : step.label;
+    return [{ key, label: section ? section.title + ' · ' + label : label,
       question: revisionPlan?.question || answer?.followUp || (plannedObservation ? followUpObservationQuestion
         : planRevisionForStep(path.choice, step)?.question || countingPrompt || step.question),
       deferred: draft.deferred.includes(key), hasProposal: answer?.proposal != null || !!revisionPlan?.proposal,

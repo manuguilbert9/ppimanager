@@ -15,7 +15,8 @@ import { historicalImportRequestBody, historicalImportSchema, parseHistoricalImp
 import { interviewTextMask } from '../src/lib/interview-privacy';
 import { diagnosticCells, diagnosticCriteria, diagnosticCriterionIds, diagnosticIntervention, diagnosticSections } from '../src/lib/ppi-diagnostic-criteria';
 import { findUlisCell, getUlisTables, InvalidUlisDate, isUlisCellKey, isUlisDateKey, prepareUlisChanges, priorityLineForPerspective, readUlisCell, ulisPages, withUlisChanges } from '../src/lib/ulis-template';
-import { interviewDraftSchema, questionDraftSchema, type InterviewDraft } from '../src/lib/interview-draft';
+import { completeInterviewExtras, interviewDraftSchema, questionDraftSchema, type InterviewDraft } from '../src/lib/interview-draft';
+import { initialCompleteInterviewChoice } from '../src/lib/interview-complete';
 import { formatPupilExpression, newPupilExpression, pupilExpressionExcerpt, pupilExpressionSchema } from '../src/lib/interview-perspectives';
 import { draftStepsForReview, hasQuestionWork, interviewDraftQuestions, isInterviewDraftComplete, plannedObservationForStep, resolveInterviewPath } from '../src/lib/interview-draft-path';
 import { followUpObservationLabel, followUpObservationQuestion, followUpSource } from '../src/lib/priority-follow-up';
@@ -40,6 +41,36 @@ const lines = projectLines(student);
 assert.equal(lines.length, 6);
 const reading = interviewDomains.find(d => d.title === 'Lecture')!;
 const counting = interviewDomains.find(d => d.title === 'Nombres et calcul')!;
+const completeChoice = {
+  ...initialCompleteInterviewChoice(student),
+  domains: interviewDomains.map(domain => domain.title),
+  priorities: [{ lineKey: 'revision3_plan_1_1', domain: reading.title }, { lineKey: 'revision3_plan_2_1', domain: counting.title }],
+  extras: [...completeInterviewExtras],
+  includeReview: true,
+};
+const completePath = resolveInterviewPath(student, completeChoice)!;
+const completeKeys = completePath.steps.map(step => step.cell.key);
+assert.equal(completeKeys.length, new Set(completeKeys).size);
+assert.ok(completeKeys.length > 100);
+assert.equal(completePath.steps.filter(step => step.cell.key === 'revision3_date').length, 1);
+for (const key of ['birthDate', 'pai', 'suivis_1_2', 'bilanDate', 'edt1_annee', 'informer_1_1',
+  'revision3_plan_1_5', 'revision3_plan_2_6', 'analyse_2_4']) {
+  assert.ok(completeKeys.includes(key), key);
+}
+assert.ok(completePath.steps.some(step => step.criterion === 'readingProfile'));
+assert.ok(completePath.steps.some(step => step.criterion === 'countCardinality'));
+assert.ok(!completeKeys.includes('revision3_plan_3_1'));
+assert.ok(isStepFilled(student, completePath.steps.find(step => step.cell.key === 'school')!));
+const completeDraft = interviewDraftSchema.parse({
+  version: 1, revision: '7c9f39fa-f3f8-44b3-b72c-d09875eec835', choice: completeChoice, deferred: completeKeys.slice(0, 110),
+  state: { stage: 'questions', narrative: '', question: { key: counting.difficulty.key,
+    draft: { answer: 'Il recompte les jetons.', followUp: 'Quel nombre dit-il ?', teaching: '', history: [], proposal: null } } },
+});
+assert.ok(draftStepsForReview(student, completeDraft).some(step => step.key === counting.difficulty.key
+  && step.label.includes('Nombres et calcul') && step.question === 'Quel nombre dit-il ?'));
+assert.equal(isInterviewDraftComplete(student, completeDraft), false);
+const noReviewPath = resolveInterviewPath(student, { ...completeChoice, includeReview: false })!;
+assert.ok(!noReviewPath.steps.some(step => step.priorityReview || step.cell.key === 'bilanDate'));
 const comparisonReadingCells = diagnosticCells('readingProfile');
 const cardinalityCells = diagnosticCells('countCardinality');
 const comparisonDomains = priorityDomainEvidence(withUlisChanges(student, {
