@@ -145,7 +145,7 @@ export function AddStudentForm({ classes, loadingClasses, onRefreshClasses, onSt
           Ajouter un élève
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Ajouter un nouvel élève</DialogTitle>
           <DialogDescription>Renseignez son identité et sa classe pour ouvrir son PPI. Les autres informations peuvent être ajoutées plus tard.</DialogDescription>

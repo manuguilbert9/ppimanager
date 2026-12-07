@@ -2,7 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { updatePpiStatus } from '@/lib/ppi-repository';
@@ -16,7 +15,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -104,9 +103,9 @@ export function PpiStatusChanger({ ppi, onStatusChanged, as, children, className
     return (
       <AlertDialog>
         <AlertDialogTrigger asChild>
-           <Badge variant={config.variant} className={cn("cursor-pointer", className)}>
+           <Button variant={config.variant} size="sm" className={className} type="button">
              {config.text}
-           </Badge>
+           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -128,21 +127,21 @@ export function PpiStatusChanger({ ppi, onStatusChanged, as, children, className
   }
 
   const triggerContent = as === 'button' ? (
-    <Button variant="outline" size="lg" className={cn("shadow-lg", className)} disabled={isUpdating}>
+    <Button variant="outline" size="lg" className={cn("shadow-lg", className)} disabled={isUpdating} type="button">
         {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Statut : {config.text}
     </Button>
     ) : (
-    <Badge variant={config.variant} className={cn("cursor-pointer", className)}>
+    <Button variant={config.variant} size="sm" className={className} disabled={isUpdating} type="button">
         {isUpdating && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-        {config.text}
-    </Badge>
+        {config.text} <ChevronDown />
+    </Button>
   );
 
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger disabled={isUpdating}>
+      <DropdownMenuTrigger asChild disabled={isUpdating}>
         {triggerContent}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

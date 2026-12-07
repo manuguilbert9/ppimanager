@@ -132,8 +132,8 @@ export function StudentImporter({ open, onOpenChange, onSuccess }: StudentImport
         </DialogHeader>
 
         <div
-          {...getRootProps()}
-          className={`mt-4 border-2 border-dashed rounded-lg p-12 text-center cursor-pointer
+          {...getRootProps({ role: 'button', 'aria-label': 'Choisir un fichier Excel' })}
+          className={`mt-4 cursor-pointer rounded-lg border-2 border-dashed p-4 text-center md:p-12
             ${isDragActive ? 'border-primary bg-primary/10' : 'border-border'}`}
         >
           <input {...getInputProps()} />
@@ -147,7 +147,8 @@ export function StudentImporter({ open, onOpenChange, onSuccess }: StudentImport
             ) : (
                 <>
                     <Upload className="h-10 w-10" />
-                    <p>Glissez-déposez un fichier ici, ou cliquez pour sélectionner</p>
+                    <p>Choisir un fichier Excel</p>
+                    <p className="hidden text-sm md:block">Vous pouvez aussi déposer le fichier ici.</p>
                     <p className="text-xs">(.xlsx ou .xls)</p>
                 </>
             )}

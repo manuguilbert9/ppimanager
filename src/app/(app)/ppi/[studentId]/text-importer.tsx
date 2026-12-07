@@ -92,7 +92,7 @@ export function TextImporter({ student, open, onOpenChange, onImport }: TextImpo
 
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] w-11/12 grid-cols-1 overflow-y-auto sm:w-full sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{result ? 'Relire les informations à importer' : 'Importer les données par analyse de texte'}</DialogTitle>
             <DialogDescription>

@@ -8,6 +8,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { FileText, LayoutDashboard, Library, Settings, Users, School, ClipboardList, Group as GroupIcon, Maximize, Minimize } from 'lucide-react';
 import Link from 'next/link';
@@ -15,6 +16,7 @@ import { usePathname } from 'next/navigation';
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
   const [isPilotageOpen, setIsPilotageOpen] = useState(pathname.startsWith('/pilotage') || pathname.startsWith('/groups'));
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -44,7 +46,9 @@ export function SidebarNav() {
   };
 
   return (
-    <>
+    <div className="flex h-full min-h-0 flex-col gap-2 p-2" onClick={event => {
+      if (event.target instanceof Element && event.target.closest('a[href]')) setOpenMobile(false);
+    }}>
     <SidebarMenu className="flex-1">
       <SidebarMenuItem>
         <SidebarMenuButton asChild isActive={isActive('/dashboard', true)} tooltip="Tableau de bord">
@@ -58,6 +62,7 @@ export function SidebarNav() {
         <SidebarMenuButton 
             isActive={isActive('/pilotage') || isActive('/groups')} 
             tooltip="Pilotage"
+            aria-expanded={isPilotageOpen}
             onClick={() => setIsPilotageOpen(prev => !prev)}
         >
             <ClipboardList />
@@ -120,7 +125,7 @@ export function SidebarNav() {
       </SidebarMenuItem>
     </SidebarMenu>
 
-    <SidebarMenu>
+    <SidebarMenu className="hidden md:flex">
 <SidebarMenuItem>
             <SidebarMenuButton onClick={toggleFullScreen} tooltip={isFullscreen ? "Quitter le mode plein écran" : "Passer en mode plein écran"}>
                 {isFullscreen ? <Minimize /> : <Maximize />}
@@ -128,7 +133,7 @@ export function SidebarNav() {
             </SidebarMenuButton>
         </SidebarMenuItem>
     </SidebarMenu>
-    </>
+    </div>
   );
 }
 

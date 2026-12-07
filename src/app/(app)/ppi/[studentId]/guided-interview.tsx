@@ -276,7 +276,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
     }
   }, [activateRow, initialChoice, latestDraft, student]);
 
-  const selectStyle = 'mt-1 block w-full rounded-md border bg-background p-2';
+  const selectStyle = 'mt-1 block min-h-11 w-full min-w-0 rounded-md border bg-background p-2 text-base';
 
   function canLeave(hasAnswer = false) {
     return (!hasAnswer && !Object.keys(waitingAnswers).length)
@@ -540,7 +540,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
         setDocumentFindings(findings);
         setPreparingDocuments(false);
       }} /> : !path && draftLoading ? <p role="status">Recherche du brouillon…</p> : !path && showSavedDraft ? (
-      <div className="space-y-4 rounded-lg border bg-card p-5">
+      <div className="space-y-4 rounded-lg border bg-card p-3 sm:p-5">
         <h2 ref={sectionHeading} tabIndex={-1} className="text-xl font-medium">{draftComplete ? 'Brouillon d’un parcours renseigné' : 'Un entretien est en cours'}</h2>
         <p>{draftComplete ? 'Les réponses validées sont disponibles dans le PPI. Le brouillon reste accessible ici.'
           : initialChoice ? 'Vous pouvez reprendre le brouillon ou ouvrir la rubrique choisie séparément.'
@@ -560,7 +560,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
       </div>
     ) : !path ? <>
       {draftReadError && <Button type="button" variant="outline" onClick={onReloadDraft}>Recharger le brouillon</Button>}
-      <div className="space-y-4 rounded-lg border bg-card p-5">
+      <div className="space-y-4 rounded-lg border bg-card p-3 sm:p-5">
         <h2 ref={sectionHeading} tabIndex={-1} className="text-xl font-medium">Que souhaitez-vous travailler ?</h2>
         {repere && <p>Repère du dossier · {repere}</p>}
         <div>
@@ -653,7 +653,7 @@ export function GuidedInterview({ student, draftRead, onReloadDraft, onSave, onC
           </Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={(mode === 'review' && !line.planned) || (mode === 'priority' && !domain)}
+          <Button type="button" className="max-md:w-full" disabled={(mode === 'review' && !line.planned) || (mode === 'priority' && !domain)}
             onClick={() => start()}>{remaining.length || (mode === 'priority' && !domain) ? 'Commencer l’entretien' : 'Voir le récapitulatif'}</Button>
           {((mode === 'priority' && narrativeLabels.length > 0) || !!diagnosticNarrativeCriteria?.length) &&
             process.env.NEXT_PUBLIC_PPI_EMULATORS !== '1' &&

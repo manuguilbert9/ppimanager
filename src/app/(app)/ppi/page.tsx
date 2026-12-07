@@ -49,7 +49,7 @@ const PpiSection = ({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Table>
+        <Table responsive aria-label={title}>
           <TableHeader>
             <TableRow>
               <TableHead>Élève</TableHead>
@@ -62,12 +62,12 @@ const PpiSection = ({
             {ppis.map((ppi: Ppi) => (
               <TableRow key={ppi.id}>
                 <TableCell className="font-medium">{ppi.studentName}</TableCell>
-                <TableCell>
+                <TableCell mobileLabel="Statut">
                   <PpiStatusChanger ppi={ppi} onStatusChanged={onStatusChange} />
                 </TableCell>
-                <TableCell>{ppi.lastUpdate}</TableCell>
+                <TableCell mobileLabel="Dernière mise à jour">{ppi.lastUpdate || '—'}</TableCell>
                 <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center gap-2 md:justify-end">
                         <Button variant="outline" size="sm" asChild>
                             <Link href={`/ppi/${ppi.studentId}`}>Voir le PPI</Link>
                         </Button>

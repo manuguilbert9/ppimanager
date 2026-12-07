@@ -38,14 +38,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SidebarContent>
           <SidebarNav />
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="hidden md:flex">
           <SidebarTrigger className="self-end" />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="min-w-0">
         <Header />
-        <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
+        <div className="min-w-0 flex-1 px-3 py-4 [overflow-wrap:anywhere] sm:px-5 md:p-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

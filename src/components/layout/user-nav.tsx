@@ -30,7 +30,7 @@ export function UserNav() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-8 w-8 rounded-full" aria-label="Menu du compte">
+        <Button variant="ghost" size="icon" className="relative shrink-0 rounded-full" aria-label="Menu du compte">
           <Avatar className="h-8 w-8">
             {user.photoURL && <AvatarImage src={user.photoURL} alt="" />}
             <AvatarFallback>{user.email?.[0].toUpperCase()}</AvatarFallback>
@@ -41,7 +41,7 @@ export function UserNav() {
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
             <p className="text-sm font-medium leading-none">{user.displayName || 'Utilisateur'}</p>
-            <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+            <p className="text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">{user.email}</p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

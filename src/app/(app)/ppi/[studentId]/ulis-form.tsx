@@ -190,45 +190,45 @@ export function UlisForm({ student, onSave, onCreateRevision, onSaveDiagnosticPr
       setReview(false);
     }} onClose={() => { returning.current = 'review'; setReview(false); }} />;
   return (
-    <section aria-labelledby="ulis-title" className="space-y-6">
+    <section aria-labelledby="ulis-title" className="min-w-0 space-y-4 md:space-y-6">
       <header>
         <h1 id="ulis-title" className="text-2xl font-semibold">Projet individualisé ULIS</h1>
         <p>{student.firstName} {student.lastName}</p>
         <p className="text-sm text-muted-foreground">Outil Avesnes-Valenciennes ASH · janvier 2018</p>
       </header>
-      <div className="flex flex-wrap gap-3">
-        <Button ref={openButton} type="button" disabled={busy} onClick={() => openInterview()}>Entretien guidé</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button ref={openButton} className="max-md:w-full" type="button" disabled={busy} onClick={() => openInterview()}>Entretien guidé</Button>
         <Button ref={reviewButton} type="button" variant="outline" disabled={busy} onClick={() => {
           setMessage(''); setReviewTarget(undefined); setReview(true);
         }}>Relire avant export</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={download}>Exporter en Word</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => {
           if (dirty) setMessage('Enregistrez les modifications de la trame avant d’ouvrir la fiche historique.');
           else onLegacy();
         }}>Ouvrir la fiche historique</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={download}>Exporter en Word</Button>
-        <Button type="button" disabled={!dirty || busy} onClick={save}>Enregistrer les modifications</Button>
+        <Button className="hidden md:inline-flex" type="button" disabled={!dirty || busy} onClick={save}>Enregistrer les modifications</Button>
       </div>
       <p id="ulis-form-status" role="status" aria-live="polite">{message}</p>
       {pageNumber === 1 && <PpiFollowUpPanel student={student} disabled={busy || dirty} draftRead={draftRead} onReloadDraft={reloadDraft}
         onResume={target => openInterview(undefined, target)} onObservation={openNextObservation} />}
-      <nav aria-label="Pages du projet individualisé" className="flex flex-wrap items-center gap-2">
-        <label htmlFor="ulis-page">Page du modèle</label>
+      <nav aria-label="Pages du projet individualisé" className="flex min-w-0 flex-wrap items-center gap-2 max-md:overflow-clip">
+        <label htmlFor="ulis-page" className="text-sm font-medium">Page du modèle</label>
         <select id="ulis-page" value={pageNumber} onChange={e => setPageNumber(Number(e.target.value))}
-          className="max-w-full rounded border p-2">
+          className="min-h-11 w-full min-w-0 max-w-full rounded-md border bg-background px-2 text-base md:w-auto md:text-sm">
           {ulisPages.map(p => <option key={p.page} value={p.page}>{p.page}. {p.title}</option>)}
         </select>
       </nav>
-      <h2 ref={pageHeading} tabIndex={-1} className="text-xl font-semibold">Page {pageNumber} · {page.title}</h2>
+      <h2 ref={pageHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">Page {pageNumber} · {page.title}</h2>
       {pageNumber === 1 && <p>Photo · emplacement réservé dans le document Word.</p>}
       {getUlisTables(page, student, count).map((table, index) => (
         <div key={index} role="region" aria-label={table.title} tabIndex={0}
-          className="overflow-x-auto rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-          <table className="w-full border-collapse text-sm">
+          className="min-w-0 rounded-lg border focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:overflow-x-auto">
+          <table role="table" className="ulis-table w-full border-collapse text-sm">
             <caption className="p-3 text-left text-base font-semibold">{table.title}</caption>
-            <thead><tr>{table.columns.map((col, i) => <th key={i} scope="col" className="border bg-muted p-2 text-left">{col}</th>)}</tr></thead>
-            <tbody>{table.rows.map((row, i) => (
-              <tr key={i}>
-                <th scope="row" className="min-w-32 border p-2 text-left">
+            <thead role="rowgroup"><tr role="row">{table.columns.map((col, i) => <th key={i} scope="col" role="columnheader" className="border bg-muted p-2 text-left">{col}</th>)}</tr></thead>
+            <tbody role="rowgroup">{table.rows.map((row, i) => (
+              <tr role="row" key={i}>
+                <th scope="row" role="rowheader" className="border p-2 text-left md:min-w-32">
                   {row.label}
                   {table.supplementary && (row.cells.some(cell => !readUlisCell(student, cell).trim())
                     || diagnosticPositionPending(readUlisCell(student, row.cells[0]))) &&
@@ -244,10 +244,10 @@ export function UlisForm({ student, onSave, onCreateRevision, onSaveDiagnosticPr
                   const common = { id: cell.key, disabled: busy, value, 'aria-label': label,
                     'aria-invalid': invalidDateKey === cell.key,
                     'aria-describedby': invalidDateKey === cell.key ? 'ulis-form-status' : undefined,
-                    className: 'w-full min-w-36 rounded border bg-background p-2' };
-                  return <td key={cell.key} className="border p-2 align-top">
-                    <label htmlFor={cell.key} className="mb-1 block text-xs text-muted-foreground">
-                      {table.supplementary ? table.columns[j + 1] : cell.legacy ? 'Champ existant' : 'Champ de la trame 2018'}
+                    className: 'min-h-11 w-full min-w-0 rounded border bg-background p-2 text-base md:min-w-36 md:text-sm' };
+                  return <td role="cell" key={cell.key} className="border p-2 align-top">
+                    <label htmlFor={cell.key} className="mb-1 block text-sm text-muted-foreground md:sr-only">
+                      {table.columns[j + 1]}
                     </label>
                     {isUlisDateKey(cell.key) ? <input {...common} placeholder="JJ/MM/AAAA" onChange={e => edit(cell.key, e.target.value, initial)} />
                     : cell.options ? <select {...common} onChange={e => edit(cell.key, e.target.value, initial)}>
@@ -263,10 +263,13 @@ export function UlisForm({ student, onSave, onCreateRevision, onSaveDiagnosticPr
         </div>
       ))}
       {pageNumber === 7 && <Button type="button" variant="outline" onClick={() => setExtraRevisions(n => n + 1)}>Ajouter une révision</Button>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={pageNumber === 1} onClick={() => setPageNumber(n => n - 1)}>Page précédente</Button>
         <Button type="button" variant="outline" disabled={pageNumber === ulisPages.length} onClick={() => setPageNumber(n => n + 1)}>Page suivante</Button>
       </div>
+      {dirty && <div className="sticky bottom-0 z-10 rounded-t-lg border bg-background/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        <Button className="w-full" type="button" disabled={busy} onClick={save}>Enregistrer les modifications</Button>
+      </div>}
     </section>
   );
 }

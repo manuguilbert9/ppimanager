@@ -27,6 +27,7 @@ import { ComboboxField } from '@/components/combobox-field';
 import { ComboboxInput } from '@/components/combobox-input';
 import { Separator } from '@/components/ui/separator';
 import { DatePicker } from '@/components/date-picker';
+import { ReorderButtons } from '@/components/reorder-buttons';
 import type { PpiFormValues } from './page';
 
 const objectiveSchema = z.object({
@@ -87,10 +88,10 @@ const SortableObjectiveItem = ({ id, children }: { id: string; children: React.R
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <div ref={setNodeRef} style={style} className="flex items-start w-full gap-2">
-      <div {...attributes} {...listeners} className="cursor-grab touch-none p-2 mt-2">
+      <div {...attributes} {...listeners} className="mt-2 hidden cursor-grab touch-none p-2 md:block">
         <GripVertical className="h-5 w-5 text-muted-foreground" />
       </div>
-      <div className="flex-grow">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 };
@@ -154,7 +155,7 @@ const AdaptationsManager = ({ objectiveIndex, adaptationsSuggestions: librarySug
 
     return (
         <FormItem>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <FormLabel>Adaptations (ancrées dans les pistes du référentiel)</FormLabel>
                 <Button type="button" size="sm" variant="ghost" onClick={handleSuggestAdaptations} disabled={isSuggestingAdaptations}>
                     {isSuggestingAdaptations ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
@@ -197,7 +198,7 @@ const AdaptationsManager = ({ objectiveIndex, adaptationsSuggestions: librarySug
             </div>
 
             <div className="flex items-start gap-2 mt-2">
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                     <ComboboxInput
                         value={[]}
                         onChange={(values) => { if (values.length > 0) { addAdaptation(values[0]); } }}
@@ -354,19 +355,28 @@ export function ObjectivesForm({ objectivesSuggestions, adaptationsSuggestions }
   const renderObjective = (item: { field: any, originalIndex: number }, isSortable: boolean) => {
     const { field, originalIndex } = item;
     const domain = form.watch(`objectives.${originalIndex}.domain`);
+    const activeIndex = isSortable ? activeObjectives.indexOf(item) : -1;
+    const earlier = activeIndex > 0 ? activeObjectives[activeIndex - 1] : undefined;
+    const later = activeIndex >= 0 ? activeObjectives[activeIndex + 1] : undefined;
     const objectiveContent = (
       <AccordionItem value={field.id} className="w-full bg-background/50 border-purple-200 dark:border-purple-800 border rounded-md px-4">
         <div className="flex items-center w-full">
-          <AccordionTrigger className="text-lg font-medium hover:no-underline flex-1 py-3 text-purple-800">
-            <div className="flex items-center gap-2 text-left">
-              {domain && <Badge variant="outline" className="shrink-0 bg-purple-50 text-purple-700">{domain}</Badge>}
+          <AccordionTrigger className="min-w-0 flex-1 py-3 text-lg font-medium text-purple-800 hover:no-underline">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-left">
+              {domain && <Badge variant="outline" className="max-w-full bg-purple-50 text-purple-700">{domain}</Badge>}
               <span>{form.watch(`objectives.${originalIndex}.title`) || 'Nouvel objectif'}</span>
             </div>
           </AccordionTrigger>
-          <Button type="button" variant="ghost" size="icon" onClick={() => remove(originalIndex)} className="ml-2">
+          <Button type="button" variant="ghost" size="icon" onClick={() => remove(originalIndex)} className="ml-2"
+            aria-label={`Supprimer l’objectif ${originalIndex + 1}`}>
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
         </div>
+        {(earlier || later) && <div className="pb-2 md:hidden">
+          <ReorderButtons label={`l’objectif ${originalIndex + 1}`}
+            moveUp={earlier ? () => move(originalIndex, earlier.originalIndex) : undefined}
+            moveDown={later ? () => move(originalIndex, later.originalIndex) : undefined} />
+        </div>}
         <AccordionContent className="space-y-4 pt-2 pb-4">
             <FormField
               control={form.control}
@@ -545,7 +555,7 @@ export function ObjectivesForm({ objectivesSuggestions, adaptationsSuggestions }
 
     return (
       <div key={field.id} className="flex items-start w-full gap-2">
-        <div className="p-2 mt-2">
+        <div className="mt-2 hidden p-2 md:block">
           <div className="h-5 w-5" />
         </div>
         <div className="flex-grow">{objectiveContent}</div>

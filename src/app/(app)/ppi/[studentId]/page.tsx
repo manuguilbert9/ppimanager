@@ -456,6 +456,7 @@ export default function PpiStudentPage() {
               {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
               Exporter en Word
             </Button>
+            <PpiNotesDrawer />
             <Avatar className="h-10 w-10" aria-hidden="true">
               {student.avatarUrl && <AvatarImage src={student.avatarUrl} alt="" />}
               <AvatarFallback>
@@ -475,7 +476,14 @@ export default function PpiStudentPage() {
         />
 
         {/* Barre d'étapes de la démarche */}
-        <nav className="sticky top-0 z-10 -mx-2 mb-6 rounded-lg border bg-background/95 p-2 shadow-sm backdrop-blur">
+        <div className="mb-5 text-sm font-medium md:hidden">
+          <label htmlFor="legacy-ppi-step">Étape du PPI</label>
+          <select id="legacy-ppi-step" className="mt-1 min-h-11 w-full min-w-0 rounded-md border bg-background px-2 text-base"
+            value={currentStep} onChange={event => setCurrentStep(Number(event.target.value))}>
+            {STEPS.map((item, index) => <option key={item.id} value={index}>{index + 1}. {item.title}</option>)}
+          </select>
+        </div>
+        <nav className="sticky top-16 z-10 -mx-2 mb-6 hidden rounded-lg border bg-background/95 p-2 shadow-sm backdrop-blur md:block">
           <ol className="flex flex-wrap items-center gap-1">
             {STEPS.map((s, index) => {
               const Icon = s.icon;
@@ -581,7 +589,7 @@ export default function PpiStudentPage() {
         </div>
 
         {/* Navigation bas de page */}
-        <div className="mt-8 flex items-center justify-between border-t pt-6">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <Button
             type="button"
             variant="outline"
@@ -594,7 +602,7 @@ export default function PpiStudentPage() {
             <ChevronLeft className="mr-2 h-4 w-4" />
             {currentStep > 0 ? STEPS[currentStep - 1].shortTitle : 'Précédent'}
           </Button>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground max-md:order-first max-md:w-full">
             Étape {currentStep + 1} / {STEPS.length}
           </span>
           {currentStep < STEPS.length - 1 ? (
@@ -616,7 +624,6 @@ export default function PpiStudentPage() {
           )}
         </div>
 
-        <PpiNotesDrawer />
         <SavePpiButton isDirty={isDirty} isSubmitting={isSubmitting} />
 
       </form>

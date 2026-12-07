@@ -130,8 +130,8 @@ export default function GroupsPage() {
         </Card>
       ) : (
         <Card>
-          <CardContent className="p-0">
-            <Table>
+          <CardContent className="max-md:p-3 md:p-0">
+            <Table responsive aria-label="Groupes de travail">
               <TableHeader>
                 <TableRow>
                   <TableHead>Titre du groupe</TableHead>
@@ -149,7 +149,9 @@ export default function GroupsPage() {
                       <TableCell className="font-medium">
                         <Popover>
                             <PopoverTrigger asChild>
-                                <span className="cursor-pointer hover:underline">{group.groupTitle}</span>
+                                <Button type="button" variant="link" className="justify-start px-0 text-left text-base font-semibold md:whitespace-normal">
+                                  {group.groupTitle}
+                                </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-80">
                                 <div className="grid gap-4">
@@ -178,10 +180,10 @@ export default function GroupsPage() {
                             </PopoverContent>
                         </Popover>
                       </TableCell>
-                      <TableCell>{group.students.length}</TableCell>
-                      <TableCell>{group.createdAt}</TableCell>
+                      <TableCell mobileLabel="Élèves">{group.students.length}</TableCell>
+                      <TableCell mobileLabel="Création">{group.createdAt}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center gap-2 md:justify-end">
                              <GroupForm group={group} onSuccess={fetchGroups}>
                                 <Button variant="outline" size="sm">
                                     <Edit className="mr-2 h-4 w-4" /> Modifier

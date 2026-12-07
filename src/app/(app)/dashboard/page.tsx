@@ -31,7 +31,6 @@ import { format, parse, eachDayOfInterval, isSameDay } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { PpiStatusChanger } from '../ppi/ppi-status-changer';
 import { getNonWorkingDays } from '@/lib/school-calendar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface UpcomingObjective extends Objective {
     studentId: string;
@@ -152,7 +151,6 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
     }
 
     return (
-        <TooltipProvider>
             <div className="space-y-8">
                 <h2 className="text-2xl font-bold tracking-tight">Échéances à venir</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -177,7 +175,7 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                                                     <span className="text-xl font-bold">{format(obj.deadlineDate, 'dd', { locale: fr })}</span>
                                                     <span className="text-xs text-muted-foreground">{format(obj.deadlineDate, 'MMM', { locale: fr })}</span>
                                                 </div>
-                                                <div className="flex-1">
+                                                <div className="min-w-0 flex-1">
                                                     <p className="font-semibold leading-tight">{obj.title}</p>
                                                     <Link href={`/ppi/${obj.studentId}`} className="text-sm text-muted-foreground hover:underline">{obj.studentName}</Link>
                                                     
@@ -186,19 +184,17 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                                                             <Loader2 className="h-3 w-3 animate-spin" /> Calcul des séances...
                                                         </div>
                                                     ) : sessionInfo && (
-                                                        <Tooltip>
-                                                            <TooltipTrigger asChild>
-                                                                <p className="text-xs text-primary font-semibold mt-1 cursor-help">
-                                                                    {sessionInfo.workingDays} jour{sessionInfo.workingDays > 1 ? 's' : ''} de classe estimé{sessionInfo.workingDays > 1 ? 's' : ''}
-                                                                </p>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
+                                                        <details className="mt-1 text-xs">
+                                                            <summary className="cursor-pointer rounded text-primary font-semibold max-md:py-3">
+                                                                {sessionInfo.workingDays} jour{sessionInfo.workingDays > 1 ? 's' : ''} de classe estimé{sessionInfo.workingDays > 1 ? 's' : ''}
+                                                            </summary>
+                                                            <div className="space-y-1 py-1 text-muted-foreground">
                                                                 <p>Jusqu'au {format(obj.deadlineDate, 'dd/MM/yyyy')}</p>
                                                                 <p>{sessionInfo.totalDays} jours au total</p>
                                                                 <p>{sessionInfo.workingDays} jours de classe</p>
                                                                 <p>{sessionInfo.nonWorkingDaysCount} jours non-travaillés</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
+                                                            </div>
+                                                        </details>
                                                     )}
                                                     {calendars && !sessionInfo && <p className="text-xs text-muted-foreground mt-1">
                                                         Décompte indisponible pour cette échéance.
@@ -213,7 +209,6 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                     ))}
                 </div>
             </div>
-        </TooltipProvider>
     );
 };
 
@@ -298,7 +293,7 @@ export default function DashboardPage() {
             <div className="mt-8">
                 <Card>
                 <CardHeader>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <CardTitle>Mises à jour récentes des PPI</CardTitle>
                         <CardDescription>Un journal des dernières modifications apportées aux PPI.</CardDescription>
@@ -312,7 +307,7 @@ export default function DashboardPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <Table>
+                    <Table responsive aria-label="Mises à jour récentes des PPI">
                     <TableHeader>
                         <TableRow>
                         <TableHead>Élève</TableHead>
@@ -325,10 +320,10 @@ export default function DashboardPage() {
                         {ppis.slice(0, 5).map((ppi: Ppi) => (
                         <TableRow key={ppi.id}>
                             <TableCell className="font-medium">{ppi.studentName}</TableCell>
-                            <TableCell>
+                            <TableCell mobileLabel="Statut">
                             <PpiStatusChanger ppi={ppi} onStatusChanged={fetchData} />
                             </TableCell>
-                            <TableCell>{ppi.lastUpdate}</TableCell>
+                            <TableCell mobileLabel="Dernière mise à jour">{ppi.lastUpdate || '—'}</TableCell>
                             <TableCell className="text-right">
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={`/ppi/${ppi.studentId}`}>Voir le PPI</Link>
@@ -345,5 +340,3 @@ export default function DashboardPage() {
     </>
   );
 }
-
-    

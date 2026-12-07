@@ -29,9 +29,12 @@ export function SortableHeader<T>({
   };
 
   return (
-    <Button variant="ghost" onClick={() => onSort(sortKey)} className="-ml-4 h-auto p-2 group">
-      {label}
-      {getIcon()}
-    </Button>
+    <>
+      <span className="md:hidden">{label}</span>
+      <Button type="button" variant="ghost" onClick={() => onSort(sortKey)} className="group -ml-4 hidden h-auto p-2 md:inline-flex">
+        {label}
+        {getIcon()}
+      </Button>
+    </>
   );
 }

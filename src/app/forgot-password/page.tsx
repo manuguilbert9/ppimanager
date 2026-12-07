@@ -11,7 +11,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import {
   Form,
@@ -70,10 +69,10 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">Mot de passe oublié</CardTitle>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">Mot de passe oublié</h1>
           <CardDescription>
             Saisissez l'adresse e-mail de votre compte : vous recevrez un lien pour
             définir un nouveau mot de passe.

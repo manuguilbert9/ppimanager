@@ -15,7 +15,6 @@ import { getAllLibraryItems } from '@/lib/library-repository';
 import { useAuth } from '@/hooks/use-auth';
 import type { LibraryItem } from '@/types';
 import { Loader2 } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 
 const LibraryContent = ({ items }: { items: LibraryItem[] }) => (
   <ul>
@@ -28,15 +27,53 @@ const LibraryContent = ({ items }: { items: LibraryItem[] }) => (
   </ul>
 );
 
-const SectionTitle = ({ title }: { title: string }) => (
-    <h3 className="text-sm font-semibold text-muted-foreground px-2 py-1.5">{title}</h3>
-);
+interface LibraryCategory {
+  key: LibraryItem['category'];
+  label: string;
+  title?: string;
+  description: string;
+}
 
+const categoryGroups: { title: string; categories: LibraryCategory[] }[] = [
+  { title: "Profil de l'élève", categories: [
+    { key: "disabilityNatures", label: "Diagnostics", description: "Diagnostics réutilisables." },
+    { key: "associatedDisorders", label: "Troubles associés", description: "Troubles associés réutilisables." },
+    { key: "medicalNeeds", label: "Besoins médicaux", description: "Besoins médicaux réutilisables." },
+    { key: "equipment", label: "Équipements", description: "Équipements réutilisables." },
+    { key: "hobbies", label: "Centres d'intérêt", description: "Centres d'intérêt réutilisables." },
+  ] },
+  { title: "Points forts", categories: [
+    { key: "academicSkills", label: "Compétences acquises", description: "Compétences acquises réutilisables." },
+    { key: "cognitiveStrengths", label: "Forces cognitives", title: "Forces cognitives et comportementales", description: "Forces cognitives réutilisables." },
+    { key: "socialSkills", label: "Habiletés sociales", title: "Habiletés sociales et communicationnelles", description: "Habiletés sociales réutilisables." },
+    { key: "exploitableInterests", label: "Intérêts exploitables", title: "Intérêts spécifiques exploitables", description: "Intérêts spécifiques réutilisables." },
+  ] },
+  { title: "Difficultés", categories: [
+    { key: "cognitiveDifficulties", label: "Difficultés cognitives", description: "Difficultés cognitives réutilisables." },
+    { key: "schoolDifficulties", label: "Difficultés scolaires", description: "Difficultés scolaires réutilisables." },
+    { key: "motorDifficulties", label: "Difficultés motrices", title: "Difficultés motrices et fonctionnelles", description: "Difficultés motrices et fonctionnelles réutilisables." },
+    { key: "socioEmotionalDifficulties", label: "Difficultés socio-émotionnelles", title: "Difficultés socio-émotionnelles ou comportementales", description: "Difficultés socio-émotionnelles ou comportementales réutilisables." },
+    { key: "disabilityConstraints", label: "Contraintes du handicap", title: "Contraintes liées au handicap", description: "Contraintes liées au handicap réutilisables." },
+  ] },
+  { title: "Besoins", categories: [
+    { key: "pedagogicalAccommodations", label: "Aménagements pédagogiques", description: "Liste des aménagements pédagogiques réutilisables." },
+    { key: "humanAssistance", label: "Aide humaine", description: "Liste des types d'aide humaine réutilisables." },
+    { key: "compensatoryTools", label: "Outils de compensation", description: "Liste des outils de compensation réutilisables." },
+    { key: "specialEducationalApproach", label: "Approche éducative", title: "Approche éducative particulière", description: "Liste des approches éducatives réutilisables." },
+    { key: "complementaryCare", label: "Soins et rééducations", title: "Soins ou rééducations complémentaires", description: "Liste des soins ou rééducations réutilisables." },
+  ] },
+  { title: "Objectifs du PPI", categories: [
+    { key: "objectives", label: "Objectifs", description: "Objectifs communs pouvant être assignés aux élèves." },
+    { key: "adaptations", label: "Moyens et Adaptations", description: "Moyens et adaptations communs pouvant être assignés aux élèves." },
+    { key: "indicators", label: "Indicateurs", description: "Indicateurs communs pour le suivi des objectifs." },
+  ] },
+];
 
 export default function LibraryPage() {
   const { user } = useAuth();
   const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState<LibraryItem['category']>('pedagogicalAccommodations');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -51,7 +88,7 @@ export default function LibraryPage() {
       }
     };
     fetchData();
-  }, []);
+  }, [user]);
 
   const getItemsByCategory = (category: LibraryItem['category']) => {
     return libraryItems.filter(item => item.category === category);
@@ -65,338 +102,46 @@ export default function LibraryPage() {
     );
   }
 
-  // PPI Structure
-  const objectives = getItemsByCategory('objectives');
-  const adaptations = getItemsByCategory('adaptations');
-  const indicators = getItemsByCategory('indicators');
-
-  // Needs
-  const pedagogicalAccommodations = getItemsByCategory('pedagogicalAccommodations');
-  const humanAssistance = getItemsByCategory('humanAssistance');
-  const compensatoryTools = getItemsByCategory('compensatoryTools');
-  const specialEducationalApproach = getItemsByCategory('specialEducationalApproach');
-  const complementaryCare = getItemsByCategory('complementaryCare');
-
-  // Strengths
-  const academicSkills = getItemsByCategory('academicSkills');
-  const cognitiveStrengths = getItemsByCategory('cognitiveStrengths');
-  const socialSkills = getItemsByCategory('socialSkills');
-  const exploitableInterests = getItemsByCategory('exploitableInterests');
-
-  // Difficulties
-  const cognitiveDifficulties = getItemsByCategory('cognitiveDifficulties');
-  const schoolDifficulties = getItemsByCategory('schoolDifficulties');
-  const motorDifficulties = getItemsByCategory('motorDifficulties');
-  const socioEmotionalDifficulties = getItemsByCategory('socioEmotionalDifficulties');
-  const disabilityConstraints = getItemsByCategory('disabilityConstraints');
-
-  // Global Profile
-  const disabilityNatures = getItemsByCategory('disabilityNatures');
-  const associatedDisorders = getItemsByCategory('associatedDisorders');
-  const medicalNeeds = getItemsByCategory('medicalNeeds');
-  const equipment = getItemsByCategory('equipment');
-  const hobbies = getItemsByCategory('hobbies');
-
-
   return (
     <>
       <PageHeader
         title="Gestion de la bibliothèque"
         description="Centralisez les éléments réutilisables pour une insertion rapide dans les PPI."
       />
-      <Tabs defaultValue="pedagogicalAccommodations" orientation="vertical">
-        <div className="grid grid-cols-1 md:grid-cols-[250px_1fr] gap-6">
-            <TabsList className="flex-col h-auto items-stretch p-2 gap-1">
-                <SectionTitle title="Profil de l'élève" />
-                <TabsTrigger value="disabilityNatures">Diagnostics</TabsTrigger>
-                <TabsTrigger value="associatedDisorders">Troubles associés</TabsTrigger>
-                <TabsTrigger value="medicalNeeds">Besoins médicaux</TabsTrigger>
-                <TabsTrigger value="equipment">Équipements</TabsTrigger>
-                <TabsTrigger value="hobbies">Centres d'intérêt</TabsTrigger>
-
-                <Separator className="my-2" />
-
-                <SectionTitle title="Points forts" />
-                <TabsTrigger value="academicSkills">Compétences acquises</TabsTrigger>
-                <TabsTrigger value="cognitiveStrengths">Forces cognitives</TabsTrigger>
-                <TabsTrigger value="socialSkills">Habiletés sociales</TabsTrigger>
-                <TabsTrigger value="exploitableInterests">Intérêts exploitables</TabsTrigger>
-
-                <Separator className="my-2" />
-
-                <SectionTitle title="Difficultés" />
-                <TabsTrigger value="cognitiveDifficulties">Difficultés cognitives</TabsTrigger>
-                <TabsTrigger value="schoolDifficulties">Difficultés scolaires</TabsTrigger>
-                <TabsTrigger value="motorDifficulties">Difficultés motrices</TabsTrigger>
-                <TabsTrigger value="socioEmotionalDifficulties">Difficultés socio-émotionnelles</TabsTrigger>
-                <TabsTrigger value="disabilityConstraints">Contraintes du handicap</TabsTrigger>
-
-                <Separator className="my-2" />
-
-                <SectionTitle title="Besoins" />
-                <TabsTrigger value="pedagogicalAccommodations">Aménagements pédagogiques</TabsTrigger>
-                <TabsTrigger value="humanAssistance">Aide humaine</TabsTrigger>
-                <TabsTrigger value="compensatoryTools">Outils de compensation</TabsTrigger>
-                <TabsTrigger value="specialEducationalApproach">Approche éducative</TabsTrigger>
-                <TabsTrigger value="complementaryCare">Soins et rééducations</TabsTrigger>
-
-                <Separator className="my-2" />
-
-                <SectionTitle title="Objectifs du PPI" />
-                <TabsTrigger value="objectives">Objectifs</TabsTrigger>
-                <TabsTrigger value="adaptations">Moyens et Adaptations</TabsTrigger>
-                <TabsTrigger value="indicators">Indicateurs</TabsTrigger>
-            </TabsList>
-            <div className="mt-0">
-            <TabsContent value="pedagogicalAccommodations">
+      <div className="mb-4 text-sm font-medium md:hidden">
+        <label htmlFor="library-category">Catégorie</label>
+        <select id="library-category" className="mt-1 min-h-11 w-full rounded-md border bg-background px-2 text-base" value={category}
+          onChange={event => {
+            const selected = categoryGroups.flatMap(group => group.categories).find(item => item.key === event.target.value);
+            if (selected) setCategory(selected.key);
+          }}>
+          {categoryGroups.map(group => <optgroup key={group.title} label={group.title}>
+            {group.categories.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </optgroup>)}
+        </select>
+      </div>
+      <Tabs value={category} onValueChange={value => setCategory(value as LibraryItem['category'])} orientation="vertical">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+          <TabsList aria-label="Catégories de la bibliothèque" className="hidden h-auto flex-col items-stretch gap-1 self-start p-2 md:flex">
+            {categoryGroups.map(group => <div key={group.title} className="grid gap-1 border-b pb-2 last:border-b-0">
+              <h2 className="px-2 pt-2 text-sm font-semibold text-muted-foreground">{group.title}</h2>
+              {group.categories.map(item => <TabsTrigger key={item.key} value={item.key}
+                className="justify-start whitespace-normal text-left">{item.label}</TabsTrigger>)}
+            </div>)}
+          </TabsList>
+          <div className="min-w-0">
+            {categoryGroups.flatMap(group => group.categories).map(item => (
+              <TabsContent key={item.key} value={item.key} className="mt-0">
                 <Card>
-                <CardHeader>
-                    <CardTitle>Aménagements pédagogiques</CardTitle>
-                    <CardDescription>Liste des aménagements pédagogiques réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={pedagogicalAccommodations} />
-                </CardContent>
+                  <CardHeader>
+                    <CardTitle>{item.title ?? item.label}</CardTitle>
+                    <CardDescription>{item.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent><LibraryContent items={getItemsByCategory(item.key)} /></CardContent>
                 </Card>
-            </TabsContent>
-            <TabsContent value="humanAssistance">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Aide humaine</CardTitle>
-                    <CardDescription>Liste des types d'aide humaine réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={humanAssistance} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="compensatoryTools">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Outils de compensation</CardTitle>
-                    <CardDescription>Liste des outils de compensation réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={compensatoryTools} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="specialEducationalApproach">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Approche éducative particulière</CardTitle>
-                    <CardDescription>Liste des approches éducatives réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={specialEducationalApproach} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="complementaryCare">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Soins ou rééducations complémentaires</CardTitle>
-                    <CardDescription>Liste des soins ou rééducations réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={complementaryCare} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="objectives">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Objectifs</CardTitle>
-                    <CardDescription>
-                    Objectifs communs pouvant être assignés aux élèves.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={objectives} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="adaptations">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Moyens et Adaptations</CardTitle>
-                    <CardDescription>
-                    Moyens et adaptations communs pouvant être assignés aux élèves.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={adaptations} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="indicators">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Indicateurs</CardTitle>
-                    <CardDescription>
-                    Indicateurs communs pour le suivi des objectifs.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={indicators} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="academicSkills">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Compétences acquises</CardTitle>
-                    <CardDescription>Compétences acquises réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={academicSkills} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="cognitiveStrengths">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Forces cognitives et comportementales</CardTitle>
-                    <CardDescription>Forces cognitives réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={cognitiveStrengths} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="socialSkills">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Habiletés sociales et communicationnelles</CardTitle>
-                    <CardDescription>Habiletés sociales réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={socialSkills} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="exploitableInterests">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Intérêts spécifiques exploitables</CardTitle>
-                    <CardDescription>Intérêts spécifiques réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={exploitableInterests} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="cognitiveDifficulties">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Difficultés cognitives</CardTitle>
-                    <CardDescription>Difficultés cognitives réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={cognitiveDifficulties} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="schoolDifficulties">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Difficultés scolaires</CardTitle>
-                    <CardDescription>Difficultés scolaires réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={schoolDifficulties} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="motorDifficulties">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Difficultés motrices et fonctionnelles</CardTitle>
-                    <CardDescription>Difficultés motrices et fonctionnelles réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={motorDifficulties} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="socioEmotionalDifficulties">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Difficultés socio-émotionnelles ou comportementales</CardTitle>
-                    <CardDescription>Difficultés socio-émotionnelles ou comportementales réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={socioEmotionalDifficulties} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="disabilityConstraints">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Contraintes liées au handicap</CardTitle>
-                    <CardDescription>Contraintes liées au handicap réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={disabilityConstraints} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="disabilityNatures">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Diagnostics</CardTitle>
-                    <CardDescription>Diagnostics réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={disabilityNatures} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="associatedDisorders">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Troubles associés</CardTitle>
-                    <CardDescription>Troubles associés réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={associatedDisorders} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="medicalNeeds">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Besoins médicaux</CardTitle>
-                    <CardDescription>Besoins médicaux réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={medicalNeeds} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="equipment">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Équipements</CardTitle>
-                    <CardDescription>Équipements réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={equipment} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="hobbies">
-                <Card>
-                <CardHeader>
-                    <CardTitle>Centres d'intérêt</CardTitle>
-                    <CardDescription>Centres d'intérêt réutilisables.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LibraryContent items={hobbies} />
-                </CardContent>
-                </Card>
-            </TabsContent>
-            </div>
+              </TabsContent>
+            ))}
+          </div>
         </div>
       </Tabs>
     </>

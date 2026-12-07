@@ -70,7 +70,7 @@ export default function ClassesPage() {
               <Loader2 className="h-8 w-8 animate-spin" />
             </div>
           ) : (
-            <Table>
+            <Table responsive aria-label="Liste des classes">
               <TableHeader>
                 <TableRow>
                   <TableHead>Nom</TableHead>
@@ -86,11 +86,11 @@ export default function ClassesPage() {
                     <TableCell className="font-medium">
                         {classe.name}
                     </TableCell>
-                    <TableCell>
-                        {classe.teacherName}
+                    <TableCell mobileLabel="Enseignant">
+                        {classe.teacherName || '—'}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end">
+                    <TableCell mobileLabel="Actions">
+                      <div className="flex md:justify-end">
                         <ClasseActions classe={classe} />
                       </div>
                     </TableCell>

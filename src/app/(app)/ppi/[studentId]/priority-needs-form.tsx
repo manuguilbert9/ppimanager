@@ -23,6 +23,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ReorderButtons } from '@/components/reorder-buttons';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -48,10 +49,10 @@ function SortableNeedItem({ id, children }: { id: string; children: React.ReactN
   const style = { transform: CSS.Transform.toString(transform), transition };
   return (
     <div ref={setNodeRef} style={style} className="flex w-full items-start gap-2">
-      <div {...attributes} {...listeners} className="mt-3 cursor-grab touch-none p-1">
+      <div {...attributes} {...listeners} className="mt-3 hidden cursor-grab touch-none p-1 md:block">
         <GripVertical className="h-5 w-5 text-muted-foreground" />
       </div>
-      <div className="flex-grow">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -161,9 +162,9 @@ export function PriorityNeedsForm() {
                 {fields.map((field, index) => (
                   <SortableNeedItem key={field.id} id={field.id}>
                     <div className="rounded-lg border bg-sky-50/40 p-3">
-                      <div className="flex items-start gap-3">
+                      <div className="flex flex-wrap items-start gap-3 md:flex-nowrap">
                         <Badge className="mt-2 shrink-0 bg-sky-600 hover:bg-sky-600">{index + 1}</Badge>
-                        <div className="grid flex-grow grid-cols-1 gap-3 lg:grid-cols-2">
+                        <div className="grid min-w-0 flex-1 basis-full grid-cols-1 gap-3 md:basis-auto lg:grid-cols-2">
                           <FormField
                             control={form.control}
                             name={`priorityNeeds.${index}.label`}
@@ -189,7 +190,11 @@ export function PriorityNeedsForm() {
                             )}
                           />
                         </div>
-                        <Button type="button" variant="ghost" size="icon" className="mt-6" onClick={() => remove(index)}>
+                        <ReorderButtons label={`le besoin ${index + 1}`}
+                          moveUp={index > 0 ? () => move(index, index - 1) : undefined}
+                          moveDown={index + 1 < fields.length ? () => move(index, index + 1) : undefined} />
+                        <Button type="button" variant="ghost" size="icon" className="md:mt-6" onClick={() => remove(index)}
+                          aria-label={`Supprimer le besoin ${index + 1}`}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>

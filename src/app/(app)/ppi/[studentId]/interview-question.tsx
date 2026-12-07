@@ -473,7 +473,7 @@ export function InterviewQuestion({ student, step, topic, context, documentFindi
       </Button>}
     <div aria-live="polite">
       <p className="text-sm font-medium text-muted-foreground">{step.label}</p>
-      <h2 id="interview-question" ref={heading} tabIndex={-1} className="mt-1 text-xl font-semibold">{proposal === null ? question : 'Quelle formulation conserver dans le PPI ?'}</h2>
+      <h2 id="interview-question" ref={heading} tabIndex={-1} className="mt-1 scroll-mt-20 text-xl font-semibold">{proposal === null ? question : 'Quelle formulation conserver dans le PPI ?'}</h2>
       <p className="mt-2">{proposal === null ? teaching || (trialActive
         ? 'Précisez le geste à observer et les aides que vous souhaitez garder pendant cet essai.' : step.guidance) : dateField
         ? 'Vérifiez le jour, le mois et l’année avant de valider.' : 'Relisez et ajustez le texte avant de l’enregistrer.'}</p>
@@ -902,7 +902,7 @@ export function InterviewQuestion({ student, step, topic, context, documentFindi
           onClick={() => analyse(true)}>{busy && reuse ? 'Analyse en cours…'
             : hasAnnualAnalysis ? 'Préparer un ajustement à partir des sources'
               : annualField ? 'Proposer à partir des bilans de priorité' : 'Proposer à partir des observations'}</Button>}
-        <Button type="button" variant={reuseSignature && !turns.length && !followUp ? 'outline' : 'default'}
+        <Button type="button" className="max-md:w-full" variant={reuseSignature && !turns.length && !followUp ? 'outline' : 'default'}
           disabled={locked || !canAnalyse || dialogueTooLong || changedReuse || sourceChanged}
           onClick={() => analyse()}>{busy && canAnalyse ? 'Analyse en cours…'
             : comparisonEnabled ? direct ? 'Relire les deux essais' : 'Analyser les deux essais'
@@ -917,7 +917,7 @@ export function InterviewQuestion({ student, step, topic, context, documentFindi
           setProposal(manualAnswer); setError('');
         }}>Utiliser mes mots</Button>}
       </> : <>
-        <Button type="button" disabled={busy || !proposal.trim() || !positionValid || changedReuse || changedPlan || sourceChanged || assessmentToSave === ''} onClick={save}>{busy ? 'Enregistrement…' : 'Valider et enregistrer'}</Button>
+        <Button type="button" className="max-md:w-full" disabled={busy || !proposal.trim() || !positionValid || changedReuse || changedPlan || sourceChanged || assessmentToSave === ''} onClick={save}>{busy ? 'Enregistrement…' : 'Valider et enregistrer'}</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => {
           setProposal(null); setReviewNote(''); setPlanAtAnalysis(undefined); setTrialAssessment(''); setCopyTrialAssessment(false);
           setError(''); setDateInvalid(false);

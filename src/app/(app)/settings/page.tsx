@@ -16,10 +16,10 @@ export default function SettingsPage() {
         description="Gérez les paramètres de l'application, les rôles des utilisateurs et les préférences."
       />
       <Tabs defaultValue="profile">
-        <TabsList>
-          <TabsTrigger value="profile">Profil</TabsTrigger>
-          <TabsTrigger value="roles">Gestion des rôles</TabsTrigger>
-          <TabsTrigger value="system">Système</TabsTrigger>
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 md:w-auto">
+          <TabsTrigger className="max-md:min-h-11" value="profile">Profil</TabsTrigger>
+          <TabsTrigger className="max-md:min-h-11" value="roles">Gestion des rôles</TabsTrigger>
+          <TabsTrigger className="max-md:min-h-11" value="system">Système</TabsTrigger>
         </TabsList>
         <div className="mt-4">
           <TabsContent value="profile">

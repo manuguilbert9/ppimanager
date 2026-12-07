@@ -1,9 +1,8 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import 'react-quill/dist/quill.snow.css';
+import 'react-quill-new/dist/quill.snow.css';
 import { cn } from '@/lib/utils';
 
 interface RichTextEditorProps {
@@ -13,11 +12,9 @@ interface RichTextEditorProps {
   className?: string;
 }
 
-export function RichTextEditor({ value, onChange, placeholder, className }: RichTextEditorProps) {
-  // Use dynamic import for react-quill to avoid SSR issues
-  const ReactQuill = useMemo(() => dynamic(() => import('react-quill'), { ssr: false }), []);
+const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
-  const modules = {
+const modules = {
     toolbar: [
       [{ 'header': [1, 2, false] }],
       ['bold', 'italic', 'underline', 'strike', 'blockquote'],
@@ -26,16 +23,17 @@ export function RichTextEditor({ value, onChange, placeholder, className }: Rich
       ['link'],
       ['clean']
     ],
-  };
+};
 
-  const formats = [
+const formats = [
     'header',
     'bold', 'italic', 'underline', 'strike', 'blockquote',
-    'list', 'bullet', 'indent',
+    'list', 'indent',
     'color', 'background',
     'link'
-  ];
+];
 
+export function RichTextEditor({ value, onChange, placeholder, className }: RichTextEditorProps) {
   return (
     <div className={cn("bg-background rounded-md border border-input text-base", className)}>
         <ReactQuill

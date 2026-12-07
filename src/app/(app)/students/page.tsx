@@ -37,6 +37,12 @@ import { displaySchoolDate, parseSchoolDate } from '@/lib/school-date';
 
 type SortKey = 'name' | 'className' | 'age' | 'ppiStatus' | 'mdphNotificationExpiration' | 'lastUpdate';
 
+const studentSortOptions: { key: SortKey; label: string }[] = [
+  { key: 'name', label: 'Nom' }, { key: 'className', label: 'Classe' }, { key: 'age', label: 'Âge' },
+  { key: 'ppiStatus', label: 'Statut PPI' }, { key: 'mdphNotificationExpiration', label: 'Fin de notification MDPH' },
+  { key: 'lastUpdate', label: 'Dernière mise à jour' },
+];
+
 const getAge = (birthDate?: string): number | null => {
     const date = parseSchoolDate(birthDate);
     if (!date || date.year < 1900) return null;
@@ -140,7 +146,7 @@ export default function StudentsPage() {
         title="Gestion des élèves"
         description="Gérez les profils des élèves et leurs PPI associés."
       >
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setIsImporterOpen(true)}>
                 <Upload className="mr-2 h-4 w-4"/>
                 Importer des élèves
@@ -179,8 +185,23 @@ export default function StudentsPage() {
               <p>Impossible de charger les élèves de ce compte.</p>
               <Button variant="outline" onClick={fetchData}>Réessayer</Button>
             </div>
-          ) : !students.length ? <p>Aucun élève rattaché à ce compte.</p> : (
-            <Table>
+          ) : !students.length ? <p>Aucun élève rattaché à ce compte.</p> : (<>
+            <div className="mb-4 flex flex-wrap items-end gap-2 md:hidden">
+              <div className="min-w-0 flex-1 text-sm font-medium">
+                <label htmlFor="student-sort">Trier les élèves</label>
+                <select id="student-sort" className="mt-1 min-h-11 w-full rounded-md border bg-background px-2 text-base" value={sortConfig.key}
+                  onChange={event => {
+                    const option = studentSortOptions.find(option => option.key === event.target.value);
+                    if (option) setSortConfig({ key: option.key, direction: 'asc' });
+                  }}>
+                  {studentSortOptions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+              <Button variant="outline" type="button" aria-label="Inverser l’ordre du tri" onClick={() => handleSort(sortConfig.key)}>
+                {sortConfig.direction === 'asc' ? 'Croissant' : 'Décroissant'}
+              </Button>
+            </div>
+            <Table responsive aria-label="Liste des élèves">
               <TableHeader>
                 <TableRow>
                   <TableHead>
@@ -249,31 +270,31 @@ export default function StudentsPage() {
                             {student.lastName?.substring(0, 1)}
                           </AvatarFallback>
                         </Avatar>
-                        <Link className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline"
+                        <Link className="inline-flex min-w-0 items-center font-medium text-primary underline-offset-4 hover:underline focus-visible:underline max-md:min-h-11"
                           href={`/ppi/${student.id}`}>{student.firstName} {student.lastName}</Link>
                       </div>
                     </TableCell>
-                    <TableCell>{student.className}</TableCell>
-                    <TableCell>{getAge(student.birthDate) ?? 'N/A'}</TableCell>
-                    <TableCell>
+                    <TableCell mobileLabel="Classe">{student.className || '—'}</TableCell>
+                    <TableCell mobileLabel="Âge">{getAge(student.birthDate) ?? 'N/A'}</TableCell>
+                    <TableCell mobileLabel="Statut PPI">
                       <PpiStatusChanger ppi={studentToPpi(student)} onStatusChanged={fetchData} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell mobileLabel="Notes">
                       <ViewNotesDialog 
                         studentId={student.id}
                         studentName={`${student.firstName} ${student.lastName}`} 
                         notes={student.notes}
                         onSuccess={fetchData}
                       >
-                          <Button variant="ghost" size="icon">
+                          <Button variant="ghost" size="icon" aria-label={`Notes de ${student.firstName} ${student.lastName}`}>
                               <FileText className="h-4 w-4" />
                           </Button>
                       </ViewNotesDialog>
                     </TableCell>
-                    <TableCell>{displaySchoolDate(student.mdphNotificationExpiration)}</TableCell>
-                    <TableCell>{student.lastUpdate}</TableCell>
-                    <TableCell>
-                      <div className="flex justify-end">
+                    <TableCell mobileLabel="Fin de notification MDPH">{displaySchoolDate(student.mdphNotificationExpiration) || '—'}</TableCell>
+                    <TableCell mobileLabel="Dernière mise à jour">{student.lastUpdate || '—'}</TableCell>
+                    <TableCell mobileLabel="Actions">
+                      <div className="flex md:justify-end">
                         <StudentActions student={student} classes={classes} />
                       </div>
                     </TableCell>
@@ -281,6 +302,7 @@ export default function StudentsPage() {
                 ))}
               </TableBody>
             </Table>
+          </>
           )}
         </CardContent>
       </Card>

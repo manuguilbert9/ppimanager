@@ -11,7 +11,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import {
   Form,
@@ -60,10 +59,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">Connexion à PPIManager</CardTitle>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">Connexion à PPIManager</h1>
           <CardDescription>
             Saisissez votre e-mail ci-dessous pour vous connecter à votre compte.
           </CardDescription>

@@ -118,18 +118,18 @@ const ComboboxInput = React.forwardRef<HTMLButtonElement, ComboboxInputProps>(
     };
 
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
          <Popover open={open} onOpenChange={setOpen}>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 gap-2">
               <PopoverTrigger asChild>
                   <Button
                   ref={ref}
                   variant="outline"
                   role="combobox"
                   aria-expanded={open}
-                  className="w-full justify-between"
+                  className="w-full min-w-0 justify-between"
                   >
-                  <span className="truncate">
+                  <span className="min-w-0 truncate">
                       {placeholder || ""}
                   </span>
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />

@@ -1,7 +1,6 @@
 
 'use client';
 
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -21,18 +20,17 @@ export function PpiNotesDrawer() {
         <Button
           type="button"
           variant="outline"
-          size="icon"
-          className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-40"
+          className="md:fixed md:bottom-6 md:right-6 md:z-40 md:h-14 md:w-14 md:rounded-full md:p-0 md:shadow-lg"
         >
           <Notebook className="h-6 w-6" />
-          <span className="sr-only">Ouvrir les notes</span>
+          <span className="md:sr-only">Notes</span>
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-2xl flex flex-col">
         <SheetHeader>
           <SheetTitle>Notes de suivi</SheetTitle>
           <SheetDescription>
-            Espace pour consigner des observations, comptes-rendus, ou toute autre information. Les modifications sont enregistrées automatiquement.
+            Enregistrez le PPI après avoir fermé les notes pour conserver vos modifications.
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 py-4 min-h-0">

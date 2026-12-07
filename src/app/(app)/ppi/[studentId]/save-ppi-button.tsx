@@ -15,11 +15,11 @@ export function SavePpiButton({ isDirty, isSubmitting }: SavePpiButtonProps) {
   }
 
   return (
-    <div className="fixed bottom-6 right-24 z-50">
+    <div className="sticky bottom-0 z-10 rounded-t-lg border bg-background/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:fixed md:bottom-6 md:right-24 md:z-40 md:border-0 md:bg-transparent md:p-0">
        <Button
             type="submit"
             size="lg"
-            className="shadow-lg"
+            className="w-full md:shadow-lg"
             disabled={isSubmitting}
         >
             {isSubmitting ? (

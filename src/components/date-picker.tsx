@@ -7,6 +7,8 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { normalizeSchoolDate } from '@/lib/school-date';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Calendar } from '@/components/ui/calendar';
 import {
   Popover,
@@ -14,20 +16,27 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 
-interface DatePickerProps {
+interface DatePickerProps extends Pick<React.ComponentProps<'input'>, 'id' | 'aria-invalid' | 'aria-describedby'> {
   value?: string;
   onChange: (value: string) => void;
   placeholder?: string;
 }
 
-export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
+export function DatePicker({ value, onChange, placeholder, ...accessibility }: DatePickerProps) {
+  const isMobile = useIsMobile();
   const formatted = normalizeSchoolDate(value);
   const date = formatted ? parse(formatted, 'dd/MM/yyyy', new Date()) : undefined;
+
+  if (isMobile) {
+    return <Input {...accessibility} type="date"
+      value={date ? format(date, 'yyyy-MM-dd') : ''} onChange={event => onChange(normalizeSchoolDate(event.target.value) ?? '')} />;
+  }
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
+          {...accessibility}
           type="button"
           variant={'outline'}
           className={cn(
