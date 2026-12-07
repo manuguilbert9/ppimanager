@@ -30,12 +30,9 @@ export function UserNav() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+        <Button variant="ghost" className="relative h-8 w-8 rounded-full" aria-label="Menu du compte">
           <Avatar className="h-8 w-8">
-             <AvatarImage
-              src={user.photoURL || `https://placehold.co/40x40.png?text=${user.email?.[0].toUpperCase()}`}
-              alt={user.displayName || user.email || 'Utilisateur'}
-            />
+            {user.photoURL && <AvatarImage src={user.photoURL} alt="" />}
             <AvatarFallback>{user.email?.[0].toUpperCase()}</AvatarFallback>
           </Avatar>
         </Button>

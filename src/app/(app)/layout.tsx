@@ -25,5 +25,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <AppShell>{children}</AppShell>;
+  return <AppShell key={user.uid}>{children}</AppShell>;
 }

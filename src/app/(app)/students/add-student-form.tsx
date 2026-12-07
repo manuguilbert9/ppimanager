@@ -1,10 +1,12 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { FirebaseError } from 'firebase/app';
 import { PlusCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,9 +34,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { addStudent } from '@/lib/students-repository';
+import { addStudent, StudentClassUnavailable } from '@/lib/students-repository';
+import { normalizeSchoolDate } from '@/lib/school-date';
+import { ulisDateHint } from '@/lib/ulis-template';
 import { useAuth } from '@/hooks/use-auth';
-import { useToast } from '@/hooks/use-toast';
 import type { Classe } from '@/types';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -48,35 +51,45 @@ const familyContactSchema = z.object({
   email: z.string().email('Email invalide').optional().or(z.literal('')),
 });
 
+const optionalDate = z.string().trim().refine(value => !value || !!normalizeSchoolDate(value), ulisDateHint).optional();
+
 const formSchema = z.object({
-  firstName: z.string().min(1, { message: 'Le prénom est requis.' }),
-  lastName: z.string().min(1, { message: 'Le nom est requis.' }),
-  birthDate: z.string().optional(),
+  firstName: z.string().trim().min(1, { message: 'Le prénom est requis.' }),
+  lastName: z.string().trim().min(1, { message: 'Le nom est requis.' }),
+  birthDate: optionalDate,
   sex: z.enum(['male', 'female', 'other']).optional(),
   school: z.string().optional(),
   level: z.string().optional(),
   mdphNotificationTitle: z.string().optional(),
-  mdphNotificationExpiration: z.string().optional(),
+  mdphNotificationExpiration: optionalDate,
   familyContacts: z.array(familyContactSchema).optional(),
-  classId: z.string({ required_error: 'Veuillez sélectionner une classe.' }),
+  classId: z.string({ required_error: 'Veuillez sélectionner une classe.' }).min(1, 'Veuillez sélectionner une classe.'),
 });
 
 interface AddStudentFormProps {
   classes: Classe[];
-  onStudentAdded: () => void;
+  loadingClasses: boolean;
+  onRefreshClasses: () => void;
+  onStudentAdded: (student: { id: string; name: string; userId: string }) => void;
 }
 
-export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps) {
+export function AddStudentForm({ classes, loadingClasses, onRefreshClasses, onStudentAdded }: AddStudentFormProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const { toast } = useToast();
+  const [saveError, setSaveError] = useState('');
+  const saving = useRef(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
+      birthDate: '',
       school: 'IEM La plaine de Mons',
+      classId: '',
+      level: '',
+      mdphNotificationTitle: '',
+      mdphNotificationExpiration: '',
       familyContacts: [],
     },
   });
@@ -94,21 +107,33 @@ export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps)
   const selectedClass = classes.find(c => c.id === watchedClassId);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (saving.current) return;
+    if (!user) {
+      setSaveError('Reconnectez-vous à PPIManager pour ajouter cet élève.');
+      return;
+    }
+    saving.current = true;
+    setSaveError('');
     try {
-      await addStudent({ ...values, familyContacts: values.familyContacts || [] }, user!.uid);
-      toast({
-        title: 'Élève ajouté',
-        description: `${values.firstName} ${values.lastName} a été ajouté avec succès.`,
-      });
+      const id = await addStudent({ ...values, birthDate: normalizeSchoolDate(values.birthDate),
+        mdphNotificationExpiration: normalizeSchoolDate(values.mdphNotificationExpiration),
+        familyContacts: values.familyContacts ?? [],
+      }, user.uid);
       form.reset();
       setOpen(false);
-      onStudentAdded();
+      onStudentAdded({ id, name: `${values.firstName} ${values.lastName}`, userId: user.uid });
     } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: "Erreur lors de l'ajout de l'élève",
-        description: 'Une erreur est survenue. Veuillez réessayer.',
-      });
+      if (error instanceof StudentClassUnavailable) {
+        form.setValue('classId', '');
+        setSaveError('La classe choisie n’est plus disponible. Sélectionnez une classe après actualisation. Vos autres saisies sont conservées.');
+        onRefreshClasses();
+      } else {
+        setSaveError(error instanceof FirebaseError && ['permission-denied', 'unauthenticated'].includes(error.code)
+          ? 'L’enregistrement a été refusé pour ce compte. Vérifiez votre connexion à PPIManager.'
+          : 'La fiche n’a pas pu être enregistrée. Vos saisies sont conservées. Vous pouvez réessayer.');
+      }
+    } finally {
+      saving.current = false;
     }
   }
 
@@ -123,9 +148,7 @@ export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps)
       <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Ajouter un nouvel élève</DialogTitle>
-          <DialogDescription>
-            Remplissez les informations ci-dessous pour ajouter un nouvel élève.
-          </DialogDescription>
+          <DialogDescription>Renseignez son identité et sa classe pour ouvrir son PPI. Les autres informations peuvent être ajoutées plus tard.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -156,7 +179,7 @@ export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps)
                 <FormField control={form.control} name="sex" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Sexe</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value ?? ''}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Sélectionner le sexe" /></SelectTrigger></FormControl>
                       <SelectContent>
                         <SelectItem value="male">Masculin</SelectItem>
@@ -181,11 +204,12 @@ export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps)
                 <FormField control={form.control} name="classId" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Classe</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={loadingClasses || !classes.length}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Sélectionner une classe" /></SelectTrigger></FormControl>
                       <SelectContent>{classes.map((classe) => (<SelectItem key={classe.id} value={classe.id}>{classe.name}</SelectItem>))}</SelectContent>
                     </Select>
                     <FormMessage />
+                    {!loadingClasses && !classes.length && <Link href="/classes" className="text-sm text-primary underline">Gérer les classes</Link>}
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="level" render={({ field }) => (
@@ -266,8 +290,9 @@ export function AddStudentForm({ classes, onStudentAdded }: AddStudentFormProps)
                   </Button>
                 </div>
             </div>
+            {saveError && <p role="alert" className="text-sm font-medium text-destructive">{saveError}</p>}
             <DialogFooter>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
+              <Button type="submit" disabled={form.formState.isSubmitting || loadingClasses || !classes.length}>
                 {form.formState.isSubmitting ? 'Ajout en cours...' : 'Ajouter'}
               </Button>
             </DialogFooter>

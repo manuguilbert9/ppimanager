@@ -30,7 +30,7 @@ import type { Student, Ppi, Group, Objective } from '@/types';
 import { format, parse, eachDayOfInterval, isSameDay } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { PpiStatusChanger } from '../ppi/ppi-status-changer';
-import { getNonWorkingDays } from '@/ai/flows/get-non-working-days-flow';
+import { getNonWorkingDays } from '@/lib/school-calendar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface UpcomingObjective extends Objective {
@@ -69,7 +69,7 @@ const calculateRemainingSessions = (
     const dateString = format(day, 'yyyy-MM-dd');
 
     // A day is a working day if it's a school day (Mon, Tue, Thu, Fri)
-    // AND it's not a holiday/vacation day provided by the AI.
+    // AND it's not a holiday/vacation day in the official calendar.
     if (schoolDays.includes(dayOfWeek) && !holidays.has(dateString)) {
       workingDays++;
     }
@@ -82,27 +82,20 @@ const calculateRemainingSessions = (
 
 
 const UpcomingObjectives = ({ students }: { students: Student[] }) => {
-    const [nonWorkingDays, setNonWorkingDays] = useState<Set<string>>(new Set());
-    const [loadingHolidays, setLoadingHolidays] = useState(true);
+    const [calendars, setCalendars] = useState<Map<number, string[]> | null>(null);
 
     useEffect(() => {
-        const fetchHolidays = async () => {
-            setLoadingHolidays(true);
-            try {
-                const currentYear = new Date().getFullYear();
-                const [holidaysCurrentYear, holidaysNextYear] = await Promise.all([
-                    getNonWorkingDays({ year: currentYear }),
-                    getNonWorkingDays({ year: currentYear + 1 }),
-                ]);
-                const allHolidays = new Set([...holidaysCurrentYear.dates, ...holidaysNextYear.dates]);
-                setNonWorkingDays(allHolidays);
-            } catch (error) {
-                console.error("Failed to fetch non-working days:", error);
-            } finally {
-                setLoadingHolidays(false);
-            }
-        };
-        fetchHolidays();
+        let active = true;
+        const year = new Date().getFullYear();
+        Promise.allSettled([getNonWorkingDays({ year }), getNonWorkingDays({ year: year + 1 })]).then(results => {
+            if (!active) return;
+            const daysByYear = new Map<number, string[]>();
+            results.forEach((result, index) => {
+                if (result.status === 'fulfilled') daysByYear.set(year + index, result.value.dates);
+            });
+            setCalendars(daysByYear);
+        });
+        return () => { active = false; };
     }, []);
 
     const upcomingObjectives = useMemo<Record<string, UpcomingObjective[]>>(() => {
@@ -171,7 +164,13 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                             <CardContent>
                                 <ul className="space-y-4">
                                     {upcomingObjectives[month].map(obj => {
-                                        const sessionInfo = calculateRemainingSessions(obj.deadlineDate, nonWorkingDays);
+                                        const currentYear = new Date().getFullYear();
+                                        const dueYear = obj.deadlineDate.getFullYear();
+                                        const todayCalendar = calendars?.get(currentYear);
+                                        const nextCalendar = dueYear === currentYear + 1 ? calendars?.get(dueYear) : [];
+                                        const sessionInfo = todayCalendar && nextCalendar && dueYear <= currentYear + 1
+                                            ? calculateRemainingSessions(obj.deadlineDate, new Set([...todayCalendar, ...nextCalendar]))
+                                            : null;
                                         return (
                                             <li key={obj.id} className="flex items-start gap-4">
                                                 <div className="flex flex-col items-center">
@@ -182,7 +181,7 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                                                     <p className="font-semibold leading-tight">{obj.title}</p>
                                                     <Link href={`/ppi/${obj.studentId}`} className="text-sm text-muted-foreground hover:underline">{obj.studentName}</Link>
                                                     
-                                                    {loadingHolidays ? (
+                                                    {calendars === null ? (
                                                         <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                                                             <Loader2 className="h-3 w-3 animate-spin" /> Calcul des séances...
                                                         </div>
@@ -190,7 +189,7 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                                                         <Tooltip>
                                                             <TooltipTrigger asChild>
                                                                 <p className="text-xs text-primary font-semibold mt-1 cursor-help">
-                                                                    {sessionInfo.workingDays} séance{sessionInfo.workingDays > 1 ? 's' : ''} restante{sessionInfo.workingDays > 1 ? 's' : ''}
+                                                                    {sessionInfo.workingDays} jour{sessionInfo.workingDays > 1 ? 's' : ''} de classe estimé{sessionInfo.workingDays > 1 ? 's' : ''}
                                                                 </p>
                                                             </TooltipTrigger>
                                                             <TooltipContent>
@@ -201,6 +200,9 @@ const UpcomingObjectives = ({ students }: { students: Student[] }) => {
                                                             </TooltipContent>
                                                         </Tooltip>
                                                     )}
+                                                    {calendars && !sessionInfo && <p className="text-xs text-muted-foreground mt-1">
+                                                        Décompte indisponible pour cette échéance.
+                                                    </p>}
                                                 </div>
                                             </li>
                                         )

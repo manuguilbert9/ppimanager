@@ -13,7 +13,7 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 max-w-full items-center gap-2">{children}</div>}
     </div>
   );
 }

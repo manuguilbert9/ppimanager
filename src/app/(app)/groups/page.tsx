@@ -84,10 +84,11 @@ export default function GroupsPage() {
         const blob = await generateGroupDocx(group);
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `Groupe_${group.groupTitle.replace(/ /g, "_")}.docx`;
+        link.download = "Groupe.docx";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     } catch (error) {
         console.error(error);
         toast({

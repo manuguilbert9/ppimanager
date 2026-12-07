@@ -127,7 +127,7 @@ const AdaptationsManager = ({ objectiveIndex, adaptationsSuggestions: librarySug
                 objectiveTitle,
                 troubleIds: getValues('troubleIds') || [],
                 priorityNeeds: (getValues('priorityNeeds') || []).map((n) => n.label),
-                userId: user?.uid,
+                existingAdaptations: librarySuggestions.slice(0, 40),
             });
             const currentAdaptations = getValues(`objectives.${objectiveIndex}.adaptations`) || [];
             const newSuggestions = result.adaptations.filter(a => !currentAdaptations.includes(a));

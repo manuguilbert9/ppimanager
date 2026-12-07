@@ -1,12 +1,4 @@
-/**
- * Export Word du Projet pédagogique individualisé (PPI).
- *
- * Structure du document conforme à la démarche d'élaboration du PPI
- * (B. Egron, « Enseigner en unité d'enseignement », Retz) :
- * recueil d'informations → profil → observation des fonctionnements →
- * besoins hiérarchisés → objectifs et moyens → évaluation et suivi.
- */
-
+/** Export du projet individualisé ULIS et des rubriques historiques de PPIManager. */
 import {
   Document,
   Packer,
@@ -22,13 +14,17 @@ import {
   ShadingType,
   BorderStyle,
   Footer,
-  Header,
+  PageOrientation,
+  TableLayoutType,
   PageNumber,
-  TabStopType,
 } from 'docx';
 import type { Student, Objective, PriorityNeed } from '@/types';
 import { getTroubles } from '@/lib/egron/troubles';
+import { getUlisTables, readUlisCell, ulisPages, type UlisPage, type UlisTable } from '@/lib/ulis-template';
 import { OBSERVATION_DOMAINS } from '@/lib/egron/observation-grid';
+import { displaySchoolDate } from '@/lib/school-date';
+import { currentPriorityFollowUp, formatPriorityFollowUp } from '@/lib/priority-follow-up';
+import { diagnosticObservationStatus } from '@/lib/ppi-diagnostic-criteria';
 
 const FONT = 'Calibri';
 const TABLE_WIDTH = 10000;
@@ -199,104 +195,6 @@ function bulletBlock(label: string, items?: string[]): Paragraph[] {
 // Page de garde
 // ---------------------------------------------------------------------------
 
-function coverPage(student: Student): (Paragraph | Table)[] {
-  const year = new Date().getMonth() >= 7 ? new Date().getFullYear() : new Date().getFullYear() - 1;
-  return [
-    spacer(1200),
-    new Paragraph({
-      children: [run('PROJET PÉDAGOGIQUE INDIVIDUALISÉ', { bold: true, size: 52, color: COLORS.primary })],
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 120 },
-    }),
-    new Paragraph({
-      children: [run('PPI', { bold: true, size: 32, color: COLORS.accent })],
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 600 },
-    }),
-    new Table({
-      width: { size: 6000, type: WidthType.DXA },
-      alignment: AlignmentType.CENTER,
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              children: [
-                new Paragraph({
-                  children: [run(`${student.firstName} ${student.lastName}`, { bold: true, size: 44, color: COLORS.white })],
-                  alignment: AlignmentType.CENTER,
-                  spacing: { after: 0 },
-                }),
-              ],
-              shading: { type: ShadingType.CLEAR, fill: COLORS.primary },
-              margins: { top: 300, bottom: 300, left: 200, right: 200 },
-              borders: NO_BORDERS,
-            }),
-          ],
-        }),
-      ],
-    }),
-    spacer(500),
-    para(`Année scolaire ${year}-${year + 1}`, { size: 26, alignment: AlignmentType.CENTER, spacingAfter: 600 }),
-    new Table({
-      width: { size: 7000, type: WidthType.DXA },
-      alignment: AlignmentType.CENTER,
-      rows: [
-        ['Date de naissance', student.birthDate || '—'],
-        ['Établissement', student.school || '—'],
-        ['Classe / dispositif', student.className || '—'],
-        ['Enseignant(e)', student.teacherName || '—'],
-        ['Niveau de référence', student.level || '—'],
-        ['Notification MDPH', student.mdphNotificationTitle || '—'],
-      ].map(
-        ([label, value]) =>
-          new TableRow({
-            children: [
-              new TableCell({
-                children: [para(label, { bold: true, spacingAfter: 0 })],
-                width: { size: 3000, type: WidthType.DXA },
-                shading: { type: ShadingType.CLEAR, fill: COLORS.primaryLight },
-                borders: CELL_BORDERS,
-                margins: CELL_MARGINS,
-              }),
-              new TableCell({
-                children: [para(value, { spacingAfter: 0 })],
-                width: { size: 4000, type: WidthType.DXA },
-                borders: CELL_BORDERS,
-                margins: CELL_MARGINS,
-              }),
-            ],
-          })
-      ),
-    }),
-    spacer(800),
-    new Paragraph({
-      children: [
-        run(
-          "Document de travail élaboré selon la démarche d'identification des besoins éducatifs particuliers ",
-          { italics: true, size: 18, color: COLORS.muted }
-        ),
-        run("(B. Egron, Enseigner en unité d'enseignement, Retz).", { italics: true, size: 18, color: COLORS.muted }),
-      ],
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 80 },
-    }),
-    new Paragraph({
-      children: [
-        run('Document confidentiel — à diffuser uniquement aux membres de l\'équipe éducative et à la famille.', {
-          italics: true,
-          size: 18,
-          color: COLORS.muted,
-        }),
-      ],
-      alignment: AlignmentType.CENTER,
-    }),
-  ];
-}
-
-// ---------------------------------------------------------------------------
-// Sections
-// ---------------------------------------------------------------------------
-
 function administrativeSection(student: Student): (Paragraph | Table)[] {
   const translatedSex = student.sex === 'male' ? 'Masculin' : student.sex === 'female' ? 'Féminin' : student.sex ? 'Autre' : '';
   const children: (Paragraph | Table)[] = [
@@ -305,14 +203,14 @@ function administrativeSection(student: Student): (Paragraph | Table)[] {
     infoTable([
       ['Nom', student.lastName],
       ['Prénom', student.firstName],
-      ['Date de naissance', student.birthDate],
+      ['Date de naissance', displaySchoolDate(student.birthDate)],
       ['Sexe', translatedSex],
       ['Établissement', student.school],
       ['Classe / dispositif', student.className],
       ['Enseignant(e)', student.teacherName],
       ['Niveau scolaire de référence', student.level],
       ['Notification MDPH', student.mdphNotificationTitle],
-      ['Échéance de la notification', student.mdphNotificationExpiration],
+      ['Échéance de la notification', displaySchoolDate(student.mdphNotificationExpiration)],
     ]),
   ];
 
@@ -399,12 +297,12 @@ function profilSection(student: Student): (Paragraph | Table)[] {
   }
 
   // Santé
-  const hasSante = gp.hasPAI || (gp.medicalNeeds || []).length > 0 || gp.treatments || (gp.equipment || []).length > 0;
+  const hasSante = gp.hasPAI !== undefined || (gp.medicalNeeds || []).length > 0 || gp.treatments || (gp.equipment || []).length > 0;
   if (hasSante) {
     children.push(subTitle('Santé et besoins médicaux'));
     children.push(
       infoTable([
-        ['PAI en place', gp.hasPAI ? 'Oui' : 'Non'],
+        ['PAI en place', gp.hasPAI === undefined ? '' : gp.hasPAI ? 'Oui' : 'Non'],
         ['Besoins médicaux', (gp.medicalNeeds || []).join(' ; ')],
         ['Traitements réguliers', gp.treatments],
         ['Appareillages', (gp.equipment || []).join(' ; ')],
@@ -633,7 +531,7 @@ const STATUS_LABELS: Record<string, string> = {
 function objectiveBlock(objective: Objective, index: number): (Paragraph | Table)[] {
   const statusLabel = objective.validationDate
     ? `Atteint le ${objective.validationDate}`
-    : STATUS_LABELS[objective.status || 'in_progress'];
+    : objective.status ? STATUS_LABELS[objective.status] : '';
 
   const rows: TableRow[] = [
     new TableRow({
@@ -683,7 +581,7 @@ function objectiveBlock(objective: Objective, index: number): (Paragraph | Table
   if (objective.successCriteria) addRow('Critère de réussite', objective.successCriteria);
   addRow(
     'Échéance / statut',
-    [objective.deadline ? `Échéance : ${objective.deadline}` : '', `Statut : ${statusLabel}`].filter(Boolean).join('   —   ')
+    [objective.deadline ? `Échéance : ${displaySchoolDate(objective.deadline)}` : '', statusLabel ? `Statut : ${statusLabel}` : ''].filter(Boolean).join('   —   ')
   );
   if (objective.evaluation) addRow("Bilan de l'objectif", objective.evaluation);
 
@@ -762,7 +660,7 @@ function suiviSection(student: Student): (Paragraph | Table)[] {
             (r) =>
               new TableRow({
                 children: [
-                  bodyCell(r.date || '', { width: 1600 }),
+                  bodyCell(displaySchoolDate(r.date), { width: 1600 }),
                   bodyCell(r.progress || '', { width: 4200 }),
                   bodyCell(r.adjustments || '', { width: 4200 }),
                 ],
@@ -798,101 +696,190 @@ function suiviSection(student: Student): (Paragraph | Table)[] {
   return children;
 }
 
-function signaturesSection(): (Paragraph | Table)[] {
-  const signatureCell = (label: string) =>
-    new TableCell({
-      children: [para(label, { bold: true, spacingAfter: 60 }), para('Date :', { color: COLORS.muted, spacingAfter: 400 }), para('Signature :', { color: COLORS.muted, spacingAfter: 600 })],
-      borders: CELL_BORDERS,
-      margins: CELL_MARGINS,
-      width: { size: TABLE_WIDTH / 3, type: WidthType.DXA },
-    });
-
-  return [
-    spacer(300),
-    sectionTitle('9', 'Validation du projet'),
-    spacer(),
-    para(
-      "Le PPI est présenté et explicité à la famille et à l'élève. Il est révisé à chaque bilan périodique.",
-      { italics: true, color: COLORS.muted }
-    ),
-    spacer(60),
-    new Table({
-      width: { size: TABLE_WIDTH, type: WidthType.DXA },
-      rows: [
-        new TableRow({
-          children: [signatureCell("L'enseignant(e)"), signatureCell('La famille / les représentants légaux'), signatureCell('La direction'),],
-        }),
-      ],
-    }),
-  ];
+/** Une cellule Word reste éditable et conserve les sauts de ligne de la saisie. */
+function templateCell(text: string, width: number, heading = false, selected = false): TableCell {
+  return new TableCell({
+    width: { size: width, type: WidthType.DXA },
+    borders: CELL_BORDERS,
+    margins: { top: 20, bottom: 20, left: 72, right: 72 },
+    shading: heading || selected ? { fill: selected ? 'CCE5CC' : COLORS.primaryLight } : undefined,
+    children: text.split(/\r?\n/).map(line => new Paragraph({
+      spacing: { before: 0, after: 0 },
+      children: [run(line, { size: 17, bold: heading || selected })],
+    })),
+  });
 }
 
-// ---------------------------------------------------------------------------
-// Document
-// ---------------------------------------------------------------------------
-
-export async function generateDocx(student: Student): Promise<Blob> {
-  const doc = new Document({
-    styles: {
-      default: {
-        document: {
-          run: { font: FONT, size: 22, color: COLORS.text },
-        },
-      },
-    },
-    sections: [
-      {
-        properties: {
-          titlePage: true,
-          page: {
-            margin: { top: 850, right: 850, bottom: 850, left: 850 },
-          },
-        },
-        headers: {
-          default: new Header({
-            children: [
-              new Paragraph({
-                tabStops: [{ type: TabStopType.RIGHT, position: TABLE_WIDTH }],
-                children: [
-                  run(`PPI — ${student.firstName} ${student.lastName}`, { size: 16, color: COLORS.muted }),
-                  new TextRun({ text: '\tConfidentiel', font: FONT, size: 16, color: COLORS.muted, italics: true }),
-                ],
-                border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: COLORS.grayBorder, space: 2 } },
-              }),
-            ],
-          }),
-          first: new Header({ children: [] }),
-        },
-        footers: {
-          default: new Footer({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({ children: ['Page ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: COLORS.muted }),
-                ],
-              }),
-            ],
-          }),
-          first: new Footer({ children: [] }),
-        },
-        children: [
-          ...coverPage(student),
-          new Paragraph({ children: [new PageBreak()] }),
-          ...administrativeSection(student),
-          ...parcoursSection(student),
-          ...profilSection(student),
-          ...evaluationDiagnostiqueSection(student),
-          ...observationSection(student),
-          ...besoinsSection(student),
-          ...objectifsSection(student),
-          ...suiviSection(student),
-          ...signaturesSection(),
-        ],
-      },
+function templateTable(table: UlisTable, student: Student, width: number, scale: boolean): Table {
+  // Les grilles d’observation présentent toutes les descriptions, même sans réponse.
+  const levels = scale ? Math.max(0, ...table.rows.map(row => row.cells[0]?.options?.length ?? 0)) : 0;
+  const headers = levels ? [table.columns[0], ...Array<string>(levels).fill('')] : table.columns;
+  const count = headers.length;
+  const labelWidth = Math.round(width * (levels ? 0.15 : count === 2 ? 0.36 : count >= 6 ? 0.13 : 0.34));
+  const widths = headers.map((_, i) => i === 0 ? labelWidth : Math.floor((width - labelWidth) / (count - 1)));
+  widths[count - 1] += width - widths.reduce((a, b) => a + b, 0);
+  return new Table({
+    width: { size: width, type: WidthType.DXA },
+    columnWidths: widths,
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: headers.map((label, i) => templateCell(label, widths[i], true)),
+      }),
+      ...table.rows.map(row => {
+        const cells = [templateCell(row.label, widths[0], true)];
+        if (levels) {
+          const cell = row.cells[0];
+          const value = cell ? readUlisCell(student, cell) : '';
+          for (let i = 0; i < levels; i++) {
+            const option = cell?.options?.[i] || '';
+            const selected = Boolean(option) && option === value;
+            cells.push(templateCell(selected ? '✓ ' + option : option, widths[i + 1], false, selected));
+          }
+          if (value && !cell?.options?.includes(value)) {
+            cells[0] = templateCell(row.label + '\n' + value, widths[0], true);
+          }
+        } else {
+          const followUp = row.cells.length === 6 ? currentPriorityFollowUp(student, row.cells[0].key) : undefined;
+          const revision = row.cells[0].key.match(/^(revision[1-9]\d*)_plan_1_1$/)?.[1];
+          const rationale = revision && student.ulisRevisionOrigins?.[revision]?.rationale;
+          const diagnosticStatus = row.criterion && diagnosticObservationStatus(row.criterion,
+            readUlisCell(student, row.cells[0]), readUlisCell(student, row.cells[1]));
+          row.cells.forEach((cell, i) => {
+            const value = readUlisCell(student, cell);
+            const text = followUp && i === 4 ? [value, formatPriorityFollowUp(followUp)].filter(Boolean).join('\n\n')
+              : rationale && i === 0 ? [value, 'Motif de la révision\n' + rationale].filter(Boolean).join('\n\n')
+              : diagnosticStatus === 'positionMissing' && i === 0 ? [value.trim(), 'Positionnement à préciser'].filter(Boolean).join('\n')
+              : diagnosticStatus === 'traceMissing' && i === 1 ? 'Observation à compléter' : value;
+            cells.push(templateCell(text, widths[i + 1]));
+          });
+        }
+        return new TableRow({ children: cells });
+      }),
     ],
   });
+}
 
-  const blob = await Packer.toBlob(doc);
-  return blob;
+function templateSection(page: UlisPage, student: Student) {
+  const landscape = page.page !== 1;
+  const width = landscape ? 15478 : 10546;
+  const tables = getUlisTables(page, student).flatMap(table => {
+    if (!table.supplementary) return [table];
+    const filledRows = table.rows.filter(row => row.cells.some(cell => readUlisCell(student, cell).trim()));
+    return filledRows.length ? [page.page === 7 ? { ...table, rows: filledRows } : table] : [];
+  });
+  const divider = page.page === 10 || page.page === 16;
+  const children: (Paragraph | Table)[] = [new Paragraph({
+    children: [run(page.title, { size: divider || page.page === 1 ? 46 : 30, bold: true, color: COLORS.primary })],
+    alignment: divider || page.page === 1 ? AlignmentType.CENTER : undefined,
+    spacing: { before: divider ? 3600 : page.page === 1 ? 1800 : 0, after: page.page === 1 ? 640 : 100 },
+  })];
+  if (page.page === 1) {
+    children.push(para('Unité localisée pour l’inclusion scolaire', { alignment: AlignmentType.CENTER, size: 25, spacingAfter: 420 }));
+  }
+  const render = (items: UlisTable[], availableWidth: number) => items.flatMap(table => {
+    const content: (Paragraph | Table)[] = [];
+    if (table.title && table.title !== page.title) {
+      content.push(new Paragraph({
+        children: [run(table.title, { size: 21, bold: true, color: COLORS.accent })],
+        keepNext: true, spacing: { before: 80, after: 36 },
+      }));
+    }
+    content.push(templateTable(table, student, availableWidth, page.page >= 17));
+    return content;
+  });
+
+  // Ces pages du modèle comportent deux panneaux juxtaposés.
+  let panels: UlisTable[][] | undefined;
+  if (page.page === 2) panels = [tables.slice(0, -1), tables.slice(-1)];
+  if (page.page === 9) panels = [tables.slice(0, 2), tables.slice(2)];
+  if (page.page === 13 || page.page === 14) {
+    const [table] = tables;
+    const [fields, ...skills] = table.rows;
+    const split = page.page === 13 ? 5 : 11;
+    panels = [skills.slice(0, split), skills.slice(split)].map(rows => [{
+      ...table, rows: [fields, ...rows],
+    }]);
+  }
+  if (page.page === 15) panels = [tables.slice(0, 1), tables.slice(1)];
+  if (panels) {
+    const side = Math.floor(width / 2);
+    children.push(new Table({
+      width: { size: width, type: WidthType.DXA }, columnWidths: [side, side],
+      layout: TableLayoutType.FIXED,
+      rows: [new TableRow({ children: panels.map(items => new TableCell({
+        width: { size: side, type: WidthType.DXA }, borders: NO_BORDERS,
+        margins: { left: 60, right: 60, top: 0, bottom: 0 },
+        children: [...render(items, side - 120), new Paragraph({ spacing: { after: 0 } })],
+      })) })],
+    }));
+  } else children.push(...render(tables, width));
+  if (page.page === 1) {
+    children.push(spacer(600), new Table({
+      width: { size: 2200, type: WidthType.DXA }, alignment: AlignmentType.CENTER,
+      rows: [new TableRow({ height: { value: 2500, rule: 'atLeast' }, children: [new TableCell({
+        borders: CELL_BORDERS, verticalAlign: VerticalAlign.CENTER,
+        children: [para('Photo', { color: COLORS.muted, alignment: AlignmentType.CENTER })],
+      })] })],
+    }));
+  }
+  return {
+    properties: { page: {
+      size: { width: 11906, height: 16838, orientation: landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+      margin: { top: 640, bottom: 640, left: 680, right: 680, footer: 280 },
+    } },
+    children,
+  };
+}
+
+function hasContent(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return Boolean(value.trim());
+  if (typeof value === 'object') return Object.values(value).some(hasContent);
+  return true;
+}
+
+/** Les rubriques de l’ancienne fiche gardent leur sens et leur propre section. */
+function historicalContent(student: Student): (Paragraph | Table)[] {
+  const blocks: (Paragraph | Table)[] = [];
+  if ([student.sex, student.level, student.className, student.teacherName, student.mdphNotificationTitle,
+       student.mdphNotificationExpiration, student.familyContacts].some(hasContent)) {
+    blocks.push(...administrativeSection(student));
+  }
+  const gp = student.globalProfile;
+  if ([gp?.schoolHistory, gp?.schoolingTime, gp?.careSupports, gp?.parentalProject, gp?.personalProject].some(hasContent)) {
+    blocks.push(...parcoursSection(student));
+  }
+  if ([gp, student.strengths, student.difficulties, student.troubleIds].some(hasContent)) {
+    blocks.push(...profilSection(student));
+  }
+  blocks.push(...evaluationDiagnostiqueSection(student), ...observationSection(student),
+    ...besoinsSection(student), ...objectifsSection(student));
+  if ([student.evaluationPlan, student.reviews].some(hasContent)) blocks.push(...suiviSection(student));
+  return blocks;
+}
+
+export async function generateDocx(student: Student): Promise<Blob> {
+  const sections = ulisPages.map(page => templateSection(page, student));
+  const appendix = historicalContent(student);
+  const footer = new Footer({
+    children: [new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [run('Outil Avesnes-Valenciennes ASH - janvier 2018   ·   ', { size: 16 }),
+        new TextRun({ children: [PageNumber.CURRENT], size: 16 })],
+    })],
+  });
+  const doc = new Document({
+    styles: { default: { document: { run: { font: FONT, size: 20, color: COLORS.text } } } },
+    sections: [
+      ...sections.map((section, i) => i === 0 ? { ...section, footers: { default: footer } } : section),
+      ...(appendix.length ? [{
+        properties: { page: { margin: { top: 850, right: 850, bottom: 850, left: 850 } } },
+        footers: { default: new Footer({ children: [para('PPIManager · Rubriques historiques', { size: 16, alignment: AlignmentType.CENTER })] }) },
+        children: [para('Annexe · Rubriques historiques de PPIManager', { bold: true, size: 30 }), ...appendix],
+      }] : []),
+    ],
+  });
+  return Packer.toBlob(doc);
 }

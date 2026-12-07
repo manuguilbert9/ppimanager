@@ -1,15 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { getStudent, updateStudent } from '@/lib/students-repository';
+import { getClasses } from '@/lib/classes-repository';
+import { createUlisRevision, getStudent, recordPriorityFollowUp, saveDiagnosticPreparation, savePriorityFollowUp, updateStudent, updateUlisCells } from '@/lib/students-repository';
 import { PageHeader } from '@/components/page-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { GlobalProfileForm, globalProfileSchema } from './global-profile';
 import { StrengthsForm, strengthsSchema } from './strengths-form';
-import { getAllLibraryItems, addLibraryItems } from '@/lib/library-repository';
+import { addLibraryItems, getAllLibraryItems } from '@/lib/library-repository';
 import { useAuth } from '@/hooks/use-auth';
 import { DifficultiesForm, difficultiesSchema } from './difficulties-form';
 import { NeedsForm, needsSchema } from './needs-form';
@@ -21,7 +23,6 @@ import { ObservationForm, observationsSchema } from './observation-form';
 import { PriorityNeedsForm, priorityNeedsSchema } from './priority-needs-form';
 import { EvaluationForm, evaluationSchema } from './evaluation-form';
 import { notesSchema } from './notes-form';
-import { getClasses } from '@/lib/classes-repository';
 import { TextImporter } from './text-importer';
 import {
   Loader2,
@@ -39,12 +40,14 @@ import type { Student, Classe, LibraryItem } from '@/types';
 import type { ExtractedData } from '@/types/schemas';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { cloneDeep } from 'lodash';
 import { cn } from '@/lib/utils';
 import { generateDocx } from '@/lib/docx-exporter';
 import { GenerateProseButton } from './generate-prose-button';
 import { PpiStatusChanger } from '../../ppi/ppi-status-changer';
 import { PpiNotesDrawer } from './ppi-notes-drawer';
+import { withUlisChanges } from '@/lib/ulis-template';
+import { withUlisRevision } from '@/lib/ulis-revision';
+import { UlisForm } from './ulis-form';
 import { SavePpiButton } from './save-ppi-button';
 
 const ppiFormSchema = administrativeSchema
@@ -114,7 +117,8 @@ const STEPS = [
   },
 ] as const;
 
-export default function PpiStudentPage({ params }: { params: { studentId: string } }) {
+export default function PpiStudentPage() {
+  const { studentId } = useParams<{ studentId: string }>();
   const { user } = useAuth();
   const [student, setStudent] = useState<Student | null>(null);
   const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
@@ -122,6 +126,7 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
+  const [legacyOpen, setLegacyOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const { toast } = useToast();
 
@@ -173,22 +178,21 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
     if (!user) return;
     setErrorLoading(false);
     try {
-      const studentData = await getStudent(params.studentId);
+      const classesData = await getClasses(user.uid);
+      const [studentData, libraryData] = await Promise.all([
+        getStudent(studentId, classesData), getAllLibraryItems(user.uid),
+      ]);
       if (!studentData) {
         setErrorLoading(true);
         return;
       }
-      setStudent(studentData);
 
-      const libraryData = await getAllLibraryItems(user.uid);
       setLibraryItems(libraryData);
 
-      const classesData = await getClasses(user.uid);
       setClasses(classesData);
 
-      if (studentData && classesData.length > 0) {
-        methods.reset(buildDefaultValues(studentData));
-      }
+      methods.reset(buildDefaultValues(studentData));
+      setStudent(studentData);
     } catch (error) {
       console.error("Failed to fetch page data:", error);
       setErrorLoading(true);
@@ -197,33 +201,11 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
 
   useEffect(() => {
     fetchData();
-  }, [params.studentId]);
+  }, [studentId, user]);
 
   const handleImport = async (data: ExtractedData) => {
-    if (!student) return;
-
-    // Save all new items to the library first
-    const uid = user!.uid;
-    if (data.globalProfile) {
-        if (data.globalProfile.disabilityNatures) addLibraryItems(data.globalProfile.disabilityNatures, 'disabilityNatures', uid);
-        if (data.globalProfile.associatedDisorders) addLibraryItems(data.globalProfile.associatedDisorders, 'associatedDisorders', uid);
-        if (data.globalProfile.medicalNeeds) addLibraryItems(data.globalProfile.medicalNeeds, 'medicalNeeds', uid);
-        if (data.globalProfile.hobbies) addLibraryItems(data.globalProfile.hobbies, 'hobbies', uid);
-    }
-    if (data.strengths) {
-        if (data.strengths.academicSkills) addLibraryItems(data.strengths.academicSkills, 'academicSkills', uid);
-        if (data.strengths.cognitiveStrengths) addLibraryItems(data.strengths.cognitiveStrengths, 'cognitiveStrengths', uid);
-        if (data.strengths.socialSkills) addLibraryItems(data.strengths.socialSkills, 'socialSkills', uid);
-        if (data.strengths.exploitableInterests) addLibraryItems(data.strengths.exploitableInterests, 'exploitableInterests', uid);
-    }
-    if (data.difficulties) {
-        if (data.difficulties.cognitiveDifficulties) addLibraryItems(data.difficulties.cognitiveDifficulties, 'cognitiveDifficulties', uid);
-        if (data.difficulties.schoolDifficulties) addLibraryItems(data.difficulties.schoolDifficulties, 'schoolDifficulties', uid);
-        if (data.difficulties.motorDifficulties) addLibraryItems(data.difficulties.motorDifficulties, 'motorDifficulties', uid);
-        if (data.difficulties.socioEmotionalDifficulties) addLibraryItems(data.difficulties.socioEmotionalDifficulties, 'socioEmotionalDifficulties', uid);
-    }
-
-    const updatedStudentData = cloneDeep(student);
+    if (!student || !user) throw new Error('Dossier indisponible.');
+    const updatedStudentData: Partial<Student> = {};
 
     // Merge direct properties
     if (data.firstName) updatedStudentData.firstName = data.firstName;
@@ -245,11 +227,11 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
             id: Math.random().toString(36).substring(7),
             title: c.title ?? "",
             name: c.name ?? "",
-            phone: c.phone,
+            phone: c.phone ?? "",
             email: cleanEmail,
-            street: c.street,
-            postalCode: c.postalCode,
-            city: c.city,
+            street: c.street ?? "",
+            postalCode: c.postalCode ?? "",
+            city: c.city ?? "",
         };
       });
     }
@@ -264,51 +246,49 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
     // Merge nested objects
     if (data.globalProfile) {
         updatedStudentData.globalProfile = {
-            ...updatedStudentData.globalProfile,
+            ...student.globalProfile,
             ...data.globalProfile,
-            disabilityNatures: mergeArrayField(updatedStudentData.globalProfile?.disabilityNatures, data.globalProfile.disabilityNatures),
-            associatedDisorders: mergeArrayField(updatedStudentData.globalProfile?.associatedDisorders, data.globalProfile.associatedDisorders),
-            medicalNeeds: mergeArrayField(updatedStudentData.globalProfile?.medicalNeeds, data.globalProfile.medicalNeeds),
-            hobbies: mergeArrayField(updatedStudentData.globalProfile?.hobbies, data.globalProfile.hobbies),
+            disabilityNatures: mergeArrayField(student.globalProfile?.disabilityNatures, data.globalProfile.disabilityNatures),
+            associatedDisorders: mergeArrayField(student.globalProfile?.associatedDisorders, data.globalProfile.associatedDisorders),
+            medicalNeeds: mergeArrayField(student.globalProfile?.medicalNeeds, data.globalProfile.medicalNeeds),
+            hobbies: mergeArrayField(student.globalProfile?.hobbies, data.globalProfile.hobbies),
         };
     }
     if (data.strengths) {
         updatedStudentData.strengths = {
-            ...updatedStudentData.strengths,
+            ...student.strengths,
             ...data.strengths,
-            academicSkills: mergeArrayField(updatedStudentData.strengths?.academicSkills, data.strengths.academicSkills),
-            cognitiveStrengths: mergeArrayField(updatedStudentData.strengths?.cognitiveStrengths, data.strengths.cognitiveStrengths),
-            socialSkills: mergeArrayField(updatedStudentData.strengths?.socialSkills, data.strengths.socialSkills),
-            exploitableInterests: mergeArrayField(updatedStudentData.strengths?.exploitableInterests, data.strengths.exploitableInterests),
+            academicSkills: mergeArrayField(student.strengths?.academicSkills, data.strengths.academicSkills),
+            cognitiveStrengths: mergeArrayField(student.strengths?.cognitiveStrengths, data.strengths.cognitiveStrengths),
+            socialSkills: mergeArrayField(student.strengths?.socialSkills, data.strengths.socialSkills),
+            exploitableInterests: mergeArrayField(student.strengths?.exploitableInterests, data.strengths.exploitableInterests),
         };
     }
     if (data.difficulties) {
         updatedStudentData.difficulties = {
-            ...updatedStudentData.difficulties,
+            ...student.difficulties,
             ...data.difficulties,
-            cognitiveDifficulties: mergeArrayField(updatedStudentData.difficulties?.cognitiveDifficulties, data.difficulties.cognitiveDifficulties),
-            schoolDifficulties: mergeArrayField(updatedStudentData.difficulties?.schoolDifficulties, data.difficulties.schoolDifficulties),
-            motorDifficulties: mergeArrayField(updatedStudentData.difficulties?.motorDifficulties, data.difficulties.motorDifficulties),
-            socioEmotionalDifficulties: mergeArrayField(updatedStudentData.difficulties?.socioEmotionalDifficulties, data.difficulties.socioEmotionalDifficulties),
+            cognitiveDifficulties: mergeArrayField(student.difficulties?.cognitiveDifficulties, data.difficulties.cognitiveDifficulties),
+            schoolDifficulties: mergeArrayField(student.difficulties?.schoolDifficulties, data.difficulties.schoolDifficulties),
+            motorDifficulties: mergeArrayField(student.difficulties?.motorDifficulties, data.difficulties.motorDifficulties),
+            socioEmotionalDifficulties: mergeArrayField(student.difficulties?.socioEmotionalDifficulties, data.difficulties.socioEmotionalDifficulties),
         };
     }
 
-    try {
-        await updateStudent(student.id, updatedStudentData);
-        setStudent(updatedStudentData);
-        methods.reset(buildDefaultValues(updatedStudentData));
-        toast({
-          title: 'Importation réussie',
-          description: 'Les informations ont été mises à jour dans le PPI et la bibliothèque.',
-        });
-    } catch(e) {
-        console.error("Failed to update student after import", e);
-        toast({
-          variant: 'destructive',
-          title: 'Erreur de sauvegarde',
-          description: 'Les données ont été analysées mais n\'ont pas pu être sauvegardées.',
-        });
-    }
+    await updateStudent(student.id, updatedStudentData);
+    const imported = { ...student, ...updatedStudentData };
+    setStudent(imported);
+    methods.reset(buildDefaultValues(imported));
+    const entries = [
+      ['disabilityNatures', data.globalProfile?.disabilityNatures], ['associatedDisorders', data.globalProfile?.associatedDisorders],
+      ['medicalNeeds', data.globalProfile?.medicalNeeds], ['hobbies', data.globalProfile?.hobbies],
+      ['academicSkills', data.strengths?.academicSkills], ['cognitiveStrengths', data.strengths?.cognitiveStrengths],
+      ['socialSkills', data.strengths?.socialSkills], ['exploitableInterests', data.strengths?.exploitableInterests],
+      ['cognitiveDifficulties', data.difficulties?.cognitiveDifficulties], ['schoolDifficulties', data.difficulties?.schoolDifficulties],
+      ['motorDifficulties', data.difficulties?.motorDifficulties], ['socioEmotionalDifficulties', data.difficulties?.socioEmotionalDifficulties],
+    ] as const;
+    await Promise.all(entries.map(([category, items]) => items?.length ? addLibraryItems(items, category, user.uid) : undefined));
+    toast({ title: 'Importation réussie', description: 'Les informations ont été mises à jour dans le PPI.' });
   };
 
   const getSuggestions = (category: string) => {
@@ -319,6 +299,7 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
     if (!student) return;
     try {
       await updateStudent(student.id, values);
+      setStudent({ ...student, ...values });
       methods.reset(values, { keepValues: true, keepDirty: false });
       toast({
         title: 'Modifications enregistrées',
@@ -347,10 +328,11 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
       const blob = await generateDocx(studentForExport);
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `PPI_${student.lastName}_${student.firstName}.docx`;
+      link.download = "PPI.docx";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       toast({
         title: 'Document Word généré',
         description: `Le PPI de ${student.firstName} ${student.lastName} a été téléchargé.`,
@@ -367,7 +349,7 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
     }
   };
 
-  if (!student || classes.length === 0 || errorLoading) {
+  if (!student || errorLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         {errorLoading ? (
@@ -381,6 +363,60 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
         )}
       </div>
     );
+  }
+
+  if (!legacyOpen) {
+    return <UlisForm key={student.id} student={student}
+      onLegacy={() => setLegacyOpen(true)}
+      onSave={async (changes, onlyEmpty, priority, expected) => {
+        if (!user) throw new Error('Session expirée.');
+        const written = await updateUlisCells(student.id, changes, onlyEmpty, priority, expected);
+        const updated = withUlisChanges(student, written, priority);
+        setStudent(previous => previous?.id === student.id ? withUlisChanges(previous, written, priority) : previous);
+        methods.reset(buildDefaultValues(updated));
+      }}
+      onSaveDiagnosticPreparation={async (criterion, preparation, expected) => {
+        const saved = await saveDiagnosticPreparation(student.id, criterion, preparation, expected);
+        setStudent(previous => previous?.id === student.id ? {
+          ...previous, ulisDiagnosticPreparations: { ...previous.ulisDiagnosticPreparations, [criterion]: saved ?? undefined },
+        } : previous);
+      }}
+      onSaveFollowUp={async (line, preparation, expected) => {
+        const saved = await savePriorityFollowUp(student.id, line, preparation, expected);
+        setStudent(previous => {
+          if (previous?.id !== student.id) return previous;
+          const followUps = { ...previous.ulisPriorityFollowUps };
+          if (saved) followUps[line] = saved;
+          else delete followUps[line];
+          return { ...previous, ulisPriorityFollowUps: followUps };
+        });
+      }}
+      onRecordFollowUp={async (line, observation, expected) => {
+        const { key, review } = await recordPriorityFollowUp(student.id, line, observation, expected);
+        setStudent(previous => {
+          if (previous?.id !== student.id) return previous;
+          const followUps = { ...previous.ulisPriorityFollowUps };
+          delete followUps[line];
+          return { ...withUlisChanges(previous, { [key]: review }), ulisPriorityFollowUps: followUps };
+        });
+      }}
+      onCreateRevision={async input => {
+        if (!user) throw new Error('Session expirée.');
+        const revision = await createUlisRevision(student.id, input);
+        setStudent(previous => previous?.id === student.id ? withUlisRevision(previous, revision) : previous);
+        return revision;
+      }}
+      onExport={async snapshot => {
+        const blob = await generateDocx(snapshot);
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'PPI.docx';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      }}
+    />;
   }
 
   const ppiForStatusChanger = {
@@ -400,22 +436,28 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
           title={`PPI de ${student.firstName} ${student.lastName}`}
           description="Projet pédagogique individualisé — démarche d'identification des besoins (B. Egron)."
         >
-           <div className="flex items-center gap-3">
+           <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" onClick={() => {
+              if (isDirty) toast({ title: 'Enregistrez la fiche historique avant d’ouvrir la trame ULIS.' });
+              else setLegacyOpen(false);
+            }}>Revenir à la trame ULIS 2018</Button>
             <PpiStatusChanger ppi={ppiForStatusChanger} onStatusChanged={fetchData} as="button" />
             <GenerateProseButton student={methods.getValues()} />
-            <Button variant="outline" type="button" onClick={() => setIsImporting(true)}>
+            <Button variant="outline" type="button" disabled={isSubmitting} onClick={() => {
+              if (isDirty) {
+                toast({ title: 'Enregistrez vos modifications avant de lancer un import.' });
+                return;
+              }
+              setIsImporting(true);
+            }}>
                Importer des données
             </Button>
             <Button variant="default" type="button" onClick={handleExport} disabled={isExporting}>
               {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
               Exporter en Word
             </Button>
-            <Avatar className="h-10 w-10">
-              <AvatarImage
-                src={student.avatarUrl}
-                alt={`${student.firstName} ${student.lastName}`}
-                data-ai-hint="person portrait"
-              />
+            <Avatar className="h-10 w-10" aria-hidden="true">
+              {student.avatarUrl && <AvatarImage src={student.avatarUrl} alt="" />}
               <AvatarFallback>
                 {student.firstName?.substring(0, 1)}
                 {student.lastName?.substring(0, 1)}
@@ -425,6 +467,8 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
         </PageHeader>
 
         <TextImporter
+          key={student.id}
+          student={student}
           open={isImporting}
           onOpenChange={setIsImporting}
           onImport={handleImport}
@@ -440,6 +484,8 @@ export default function PpiStudentPage({ params }: { params: { studentId: string
                 <li key={s.id} className="flex items-center">
                   <button
                     type="button"
+                    aria-label={`Étape ${index + 1} · ${s.title}`}
+                    aria-current={isActive ? 'step' : undefined}
                     onClick={() => setCurrentStep(index)}
                     className={cn(
                       'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',

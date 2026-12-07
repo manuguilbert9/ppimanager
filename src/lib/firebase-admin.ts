@@ -1,28 +1,12 @@
+import 'server-only';
 
-// src/lib/firebase-admin.ts
-import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { firebaseProjectId } from './firebase-project';
 
-// Check if the app is already initialized to prevent errors
-if (!getApps().length) {
-  // When deployed to Firebase App Hosting, process.env will have the secrets.
-  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
-    initializeApp({
-      credential: cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        // The private key needs to have its newlines correctly formatted.
-        privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-      }),
-    });
-  } else {
-    // This will use the default credentials if secrets are not set.
-    // This path is likely to fail in the current situation, but is kept as a fallback.
-    console.warn("Explicit authentication not configured, attempting with default App credentials.");
-    initializeApp();
-  }
+export async function verifiedUid(token: string): Promise<string> {
+  if (!token || process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new Error('Session invalide.');
+  const name = 'ppimanager-session';
+  const app = getApps().find(a => a.name === name) ?? initializeApp({ projectId: firebaseProjectId }, name);
+  return (await getAuth(app).verifyIdToken(token)).uid;
 }
-
-const dbAdmin = getFirestore(getApp());
-
-export { dbAdmin };

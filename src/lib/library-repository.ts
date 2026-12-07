@@ -1,10 +1,9 @@
 
-'use server';
+'use client';
 
 import { collection, getDocs, QueryDocumentSnapshot, DocumentData, query, where, addDoc, writeBatch, doc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { LibraryItem } from '@/types';
-import { revalidatePath } from 'next/cache';
 
 function libraryItemFromDoc(docData: QueryDocumentSnapshot<DocumentData> | DocumentData): LibraryItem {
     const data = docData.data();
@@ -55,8 +54,6 @@ export async function addLibraryItems(items: string[], category: LibraryItem['ca
                 batch.set(docRef, { text: itemText, category, userId });
             });
             await batch.commit();
-            revalidatePath('/library');
-            revalidatePath('/ppi/*');
         }
     } catch (error) {
         console.error("Error adding library items: ", error);

@@ -43,9 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Header />
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

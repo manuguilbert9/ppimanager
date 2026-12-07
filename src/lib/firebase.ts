@@ -1,45 +1,37 @@
-// Import the functions you need from the SDKs you need
-import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { firebaseProjectId } from "./firebase-project";
 
-// Configuration du projet PPIManager : utilisée pour les données (Firestore).
+// La même application Firebase porte la session et les données de PPIManager.
 const firebaseConfig = {
-  "projectId": "ppimanager",
+  "projectId": firebaseProjectId,
   "appId": "1:254869216152:web:27b247c92bcf8d5144e9ed",
   "storageBucket": "ppimanager.appspot.com",
-  "apiKey": "AIzaSyDePmita_3v9eePQYfBAIrxDfW3VvJIldI",
+  "apiKey": "AIzaSyBgrM0H71YvtCHM-9UIKuCpHs0TFvffpHI",
   "authDomain": "ppimanager.firebaseapp.com",
   "messagingSenderId": "254869216152"
 };
 
-// Configuration du projet Adapti (n° 625285809228) : utilisée UNIQUEMENT pour
-// l'authentification, afin de permettre la connexion avec les comptes Adapti.
-const adaptiAuthConfig = {
-  "projectId": "studio-187161328-8fdc7",
-  "appId": "1:625285809228:web:2977ea4c29ca94685820e9",
-  "storageBucket": "studio-187161328-8fdc7.firebasestorage.app",
-  "apiKey": "AIzaSyAISAyRfP15-V3cCqlzfulbo4nxOYjRbPY",
-  "authDomain": "studio-187161328-8fdc7.firebaseapp.com",
-  "messagingSenderId": "625285809228"
-};
-
-// Récupère une app Firebase nommée existante ou l'initialise (évite la
-// réinitialisation lors du Hot Module Replacement en développement).
-function getOrInitApp(name: string, config: typeof firebaseConfig): FirebaseApp {
-  const existing = getApps().find((a) => a.name === name);
-  return existing ?? initializeApp(config, name);
-}
+// Le mode de revue utilise un projet fictif commun à Auth et Firestore.
+const localReview = process.env.NEXT_PUBLIC_PPI_EMULATORS === '1';
+const demoName = 'ppi-local-review';
+const existingDemo = getApps().find(a => a.name === demoName);
+const demoApp = localReview ? existingDemo ?? initializeApp({
+  projectId: firebaseProjectId,
+  apiKey: 'demo-key',
+  appId: 'demo-ppi-review',
+}, demoName) : undefined;
 
 // App principale (par défaut) pour les données PPIManager.
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app = demoApp ?? (getApps().some(a => a.name === "[DEFAULT]") ? getApp() : initializeApp(firebaseConfig));
 const db = getFirestore(app);
+const auth = getAuth(app);
 
-// App secondaire dédiée à l'authentification via le projet Adapti.
-const adaptiAuthApp = getOrInitApp("adapti-auth", adaptiAuthConfig);
-const auth = getAuth(adaptiAuthApp);
+if (demoApp && !existingDemo) {
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+}
 // E-mails d'authentification (réinitialisation de mot de passe...) en français.
 auth.languageCode = "fr";
 

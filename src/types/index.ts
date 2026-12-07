@@ -1,6 +1,8 @@
 
 
 import type { StudentObjectiveGroup } from "@/ai/flows/group-objectives-flow";
+import type { DiagnosticPreparations } from '@/lib/diagnostic-observation-preparation';
+import type { PriorityFollowUp } from '@/lib/priority-follow-up';
 
 export type FamilyContact = {
   id?: string;
@@ -145,7 +147,25 @@ export type EvaluationPlan = {
 
 export type PpiStatus = 'draft' | 'validated' | 'archived' | 'to_create';
 
+export interface UlisRevisionOrigin {
+  fromLineKey: string;
+  domain: string;
+  observation?: string;
+  priorReview?: string;
+  priorProjectDate?: string;
+  rationale?: string;
+}
+
 export type Student = {
+  /** Cellules renseignées dans la trame ULIS de janvier 2018. */
+  ulis2018?: Record<string, string>;
+  ulisRevisionOrigins?: Record<string, UlisRevisionOrigin>;
+  /** Domaine d’observation retenu par ligne du plan. */
+  ulisPriorityDomains?: Record<string, string>;
+  ulisPriorityCriteria?: Record<string, string>;
+  ulisReadingPriorities?: Record<string, string>;
+  ulisDiagnosticPreparations?: DiagnosticPreparations;
+  ulisPriorityFollowUps?: Record<string, PriorityFollowUp>;
   id: string;
   firstName: string;
   lastName: string;

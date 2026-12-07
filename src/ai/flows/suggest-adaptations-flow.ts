@@ -7,7 +7,6 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { getLibraryItems } from '@/lib/library-repository';
 import { getTroubles } from '@/lib/egron/troubles';
 import { z } from 'zod';
 
@@ -15,7 +14,7 @@ const SuggestAdaptationsInputSchema = z.object({
   objectiveTitle: z.string().describe("L'intitulé de l'objectif pour lequel suggérer des adaptations."),
   troubleIds: z.array(z.string()).optional().describe("Identifiants des troubles de l'élève (référentiel Egron)."),
   priorityNeeds: z.array(z.string()).optional().describe("Besoins prioritaires retenus pour l'élève."),
-  userId: z.string().optional().describe("UID Firebase de l'utilisateur courant, pour filtrer la bibliothèque personnelle."),
+  existingAdaptations: z.array(z.string()).max(40).optional(),
 });
 export type SuggestAdaptationsInput = z.infer<typeof SuggestAdaptationsInputSchema>;
 
@@ -77,8 +76,7 @@ const suggestAdaptationsFlow = ai.defineFlow(
     outputSchema: SuggestAdaptationsOutputSchema,
   },
   async (input) => {
-    const adaptations = await getLibraryItems('adaptations', input.userId);
-    const existingAdaptations = adaptations.map((item) => item.text);
+    const existingAdaptations = input.existingAdaptations ?? [];
 
     // Injecte les pistes pédagogiques du livre pour les troubles de l'élève.
     const troubles = getTroubles(input.troubleIds || []);

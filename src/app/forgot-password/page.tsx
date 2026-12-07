@@ -29,13 +29,13 @@ import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, MailCheck } from 'lucide-react';
 
 const formSchema = z.object({
-  email: z.string().email({ message: 'Veuillez saisir une adresse e-mail valide.' }),
+  email: z.string().trim().email({ message: 'Veuillez saisir une adresse e-mail valide.' }),
 });
 
 export default function ForgotPasswordPage() {
-  const { resetPassword } = useAuth();
+  const { resetPassword, loading } = useAuth();
   const { toast } = useToast();
-  const [emailSent, setEmailSent] = useState(false);
+  const [requests, setRequests] = useState(0);
   const [sentTo, setSentTo] = useState('');
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -46,17 +46,7 @@ export default function ForgotPasswordPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await resetPassword(values.email);
-      setSentTo(values.email);
-      setEmailSent(true);
     } catch (error: any) {
-      console.error(error);
-      // Par sécurité, on ne révèle pas si l'adresse existe ou non :
-      // un compte inconnu affiche le même écran de confirmation.
-      if (error?.code === 'auth/user-not-found' || error?.code === 'auth/invalid-email') {
-        setSentTo(values.email);
-        setEmailSent(true);
-        return;
-      }
       if (error?.code === 'auth/too-many-requests') {
         toast({
           variant: 'destructive',
@@ -65,12 +55,18 @@ export default function ForgotPasswordPage() {
         });
         return;
       }
-      toast({
-        variant: 'destructive',
-        title: 'Erreur',
-        description: "L'e-mail de réinitialisation n'a pas pu être envoyé. Veuillez réessayer.",
-      });
+      // Garder la même confirmation pour une adresse inconnue.
+      if (error?.code !== 'auth/user-not-found' && error?.code !== 'auth/invalid-email') {
+        toast({
+          variant: 'destructive',
+          title: 'Erreur',
+          description: "La demande de réinitialisation a échoué. Veuillez réessayer.",
+        });
+        return;
+      }
     }
+    setSentTo(values.email);
+    setRequests(n => n + 1);
   }
 
   return (
@@ -84,36 +80,37 @@ export default function ForgotPasswordPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {emailSent ? (
+          {requests > 0 ? (
             <Alert>
               <MailCheck className="h-4 w-4" />
-              <AlertTitle>E-mail envoyé</AlertTitle>
+              <AlertTitle aria-live="polite">{requests === 1 ? 'Demande prise en compte' : 'Nouvelle demande prise en compte'}</AlertTitle>
               <AlertDescription className="space-y-2">
                 <p>
                   Si un compte existe pour <span className="font-medium">{sentTo}</span>,
-                  un e-mail de réinitialisation vient de lui être envoyé.
+                  vous recevrez un lien pour choisir votre mot de passe.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Pensez à vérifier votre dossier de courriers indésirables. Le lien est
-                  valable une heure.
+                  Utilisez le lien du message le plus récent.
                 </p>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="mt-2"
-                  onClick={() => {
-                    setEmailSent(false);
-                    form.reset({ email: sentTo });
-                  }}
+                  disabled={form.formState.isSubmitting}
+                  onClick={form.handleSubmit(onSubmit)}
                 >
-                  Renvoyer l'e-mail
+                  {form.formState.isSubmitting ? 'Demande en cours…' : "Renvoyer l’e-mail"}
+                </Button>
+                <Button type="button" variant="link" size="sm" disabled={form.formState.isSubmitting}
+                  onClick={() => { form.reset({ email: sentTo }); setRequests(0); }}>
+                  Corriger l’adresse
                 </Button>
               </AlertDescription>
             </Alert>
           ) : (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="email"
@@ -121,13 +118,13 @@ export default function ForgotPasswordPage() {
                     <FormItem>
                       <FormLabel>E-mail</FormLabel>
                       <FormControl>
-                        <Input placeholder="nom@exemple.com" autoComplete="email" {...field} />
+                        <Input type="email" placeholder="nom@exemple.com" autoComplete="email" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                <Button type="submit" className="w-full" disabled={loading || form.formState.isSubmitting}>
                   {form.formState.isSubmitting
                     ? 'Envoi en cours...'
                     : 'Envoyer le lien de réinitialisation'}

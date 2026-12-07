@@ -19,10 +19,11 @@ export function GenerateProseButton({ student }: { student: Partial<Student> }) 
 
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `Ecrit_${student.lastName}_${student.firstName}.docx`;
+      link.download = "Ecrit.docx";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 
       toast({
         title: 'Génération réussie',

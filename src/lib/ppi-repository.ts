@@ -1,11 +1,10 @@
 
-'use server';
+'use client';
 
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Ppi, Student, PpiStatus } from '@/types';
 import { getAllStudentDocs, getStudent } from './students-repository';
-import { revalidatePath } from 'next/cache';
 
 function ppiFromStudent(student: Student): Ppi {
     return {
@@ -45,7 +44,6 @@ export async function updatePpiStatus(studentId: string, status: PpiStatus) {
     try {
         const studentRef = doc(db, 'students', studentId);
         await updateDoc(studentRef, { ppiStatus: status });
-        revalidatePath('/ppi');
     } catch (error) {
         console.error("Error updating PPI status: ", error);
         throw new Error('Failed to update PPI status');

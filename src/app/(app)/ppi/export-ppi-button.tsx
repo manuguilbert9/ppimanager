@@ -25,10 +25,11 @@ export function ExportPpiButton({ studentId }: { studentId: string }) {
         // Create a link and trigger the download
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `PPI_${student.lastName}_${student.firstName}.docx`;
+        link.download = "PPI.docx";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 
       toast({
         title: 'Exportation réussie',
